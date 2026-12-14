@@ -335,17 +335,18 @@ function strengthView(t, f) {
     const sg = sugestao(e, last); if (sg) h += `<div class="tip">${sg}</div>`;
     if (reg === 'tiros') h += `<div class="sets"><button class="btn w full" data-tiros="${t.id}|${e.id}">▶ Começar tiros guiados (${e.sets}x)</button></div>`;
     h += `<div class="sets">`;
-    if (reg === 'carga') h += `<div class="hdr"><span>Série</span><span>Peso (kg)</span><span>Repetições</span><span>Feito</span></div>`;
-    else if (reg !== 'tiros') h += `<div class="hdr nl"><span>Série</span><span>${reg === 'seg' ? 'Segundos' : reg === 'min' ? 'Minutos' : 'Repetições'}</span><span>Feito</span></div>`;
+    if (reg === 'carga') h += `<div class="hdr"><span>Série</span><span>Peso (kg)</span><span>Repetições</span><span></span><span>Feito</span></div>`;
+    else if (reg !== 'tiros') h += `<div class="hdr nl"><span>Série</span><span>${reg === 'seg' ? 'Segundos' : reg === 'min' ? 'Minutos' : 'Repetições'}</span><span></span><span>Feito</span></div>`;
     for (let s = 0; s < e.sets; s++) {
-      const v = st.sets[s], ph = last && last.series[s] ? last.series[s] : null, ck = `<button class="chk" data-set="${t.id}|${e.id}|${s}">${v.d ? '✓' : ''}</button>`;
+      const v = st.sets[s], ph = last && last.series[s] ? last.series[s] : null, ck = `<button class="chk" data-set="${t.id}|${e.id}|${s}">${v.d ? '✓' : ''}</button>`,
+        cp = `<button class="cp" data-cp="${t.id}|${e.id}|${s}" title="Copiar para as séries seguintes" aria-label="Copiar para as séries seguintes"${s === e.sets - 1 ? ' disabled' : ''}>⇊</button>`;
       if (reg === 'tiros') {
         const iv = e.intervalos || { forte_s: 20, leve_s: 40 };
-        h += `<div class="set nl ${v.d ? 'ok' : ''}"><span class="sn">Tiro ${s + 1}</span><span class="note">${iv.forte_s}s forte + ${iv.leve_s}s leve</span>${ck}</div>`;
+        h += `<div class="set nl ${v.d ? 'ok' : ''}"><span class="sn">Tiro ${s + 1}</span><span class="note">${iv.forte_s}s forte + ${iv.leve_s}s leve</span><span></span>${ck}</div>`;
       } else if (reg !== 'carga') {
-        h += `<div class="set nl ${v.d ? 'ok' : ''}"><span class="sn">${reg === 'min' ? 'Tempo' : 'Série ' + (s + 1)}</span><input inputmode="numeric" placeholder="${esc(e.reps)}" value="${esc(v.r)}" data-in="${t.id}|${e.id}|${s}|r">${ck}</div>`;
+        h += `<div class="set nl ${v.d ? 'ok' : ''}"><span class="sn">${reg === 'min' ? 'Tempo' : 'Série ' + (s + 1)}</span><input inputmode="numeric" placeholder="${esc(e.reps)}" value="${esc(v.r)}" data-in="${t.id}|${e.id}|${s}|r">${cp}${ck}</div>`;
       } else {
-        h += `<div class="set ${v.d ? 'ok' : ''}"><span class="sn">Série ${s + 1}</span><input inputmode="decimal" placeholder="${ph ? esc(ph.carga) : 'kg'}" value="${esc(v.c)}" data-in="${t.id}|${e.id}|${s}|c"><input inputmode="numeric" placeholder="${ph ? esc(ph.reps) : esc(e.reps)}" value="${esc(v.r)}" data-in="${t.id}|${e.id}|${s}|r">${ck}</div>`;
+        h += `<div class="set ${v.d ? 'ok' : ''}"><span class="sn">Série ${s + 1}</span><input inputmode="decimal" placeholder="${ph ? esc(ph.carga) : 'kg'}" value="${esc(v.c)}" data-in="${t.id}|${e.id}|${s}|c"><input inputmode="numeric" placeholder="${ph ? esc(ph.reps) : esc(e.reps)}" value="${esc(v.r)}" data-in="${t.id}|${e.id}|${s}|r">${cp}${ck}</div>`;
       }
     }
     h += `</div><button class="more" data-info="${e.id}">${open ? '▲ Esconder' : '▼ Como fazer · Como evoluir · Alternativas'}</button>`;
@@ -647,6 +648,20 @@ function bindEvents() {
         const nd = st.sets.slice(0, ex.sets).filter(x => x.d).length;
         if (ex.rest) startRest(ex.rest, nd >= ex.sets ? `${ex.name} ✓ — descanse e vá para o próximo` : `Descanso · ${ex.name}`);
       }
+      return;
+    }
+    if (d.cp) {
+      // Copia peso/reps desta série para as seguintes que ainda não foram marcadas como feitas
+      const [tid, exId, s] = d.cp.split('|'), ex = exercisesOf(treinoById(tid), fase()).find(x => x.id === exId);
+      const st = exState(tid, ex), src = st.sets[+s];
+      if (!src.c && !src.r) { toast('Preencha esta série primeiro'); return; }
+      let n = 0;
+      for (let i = +s + 1; i < ex.sets; i++) {
+        const v = st.sets[i]; if (v.d) continue;
+        if (src.c) v.c = src.c; if (src.r) v.r = src.r; n++;
+      }
+      saveSess(); render();
+      toast(n ? `Copiado para ${n} série${n > 1 ? 's' : ''}` : 'As séries seguintes já estão feitas');
       return;
     }
     if (d.como !== undefined) { const [tid, exId, ...n] = d.como.split('|'); exState(tid, exercisesOf(treinoById(tid), fase()).find(x => x.id === exId)).como = n.join('|'); saveSess(); render(); return; }
