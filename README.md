@@ -5,7 +5,7 @@ Apps de treino publicados no GitHub Pages (`https://pedro4541.github.io/Ficha-de
 | App | Página | Plano | Planilha |
 |---|---|---|---|
 | Caroline & Pedro | `treinos.html` | (dentro do HTML) | Apps Script próprio |
-| Corrida 5k | `5k.html` | (dentro do HTML) | Apps Script próprio |
+| Corrida 10K (antes 5K) | `5k.html` | (dentro do HTML) | Apps Script próprio |
 | Nat & Vlad | `treino_natalie_vlad.html` | `planos/natalie-vlad.json` | Apps Script próprio |
 | Matheus | `treino_matheus.html` | `planos/matheus.json` | Apps Script próprio |
 
