@@ -1,0 +1,503 @@
+{
+ "versao": "2.0",
+ "pessoas": [
+  {
+   "id": "p",
+   "nome": "Pedro",
+   "cor": "#38bdf8",
+   "modo": "rotacao",
+   "frequencia": "4x por semana na sequência A → B → C → D",
+   "duracao_min": "55-70",
+   "semana": [],
+   "regras": [
+    "Sequência fixa A → B → C → D. O app mostra sempre o próximo. Meta: 4 treinos por semana. Fez menos? Continue de onde parou na semana seguinte.",
+    "Peito entra 2x a cada volta (A e C) e costas também, sempre com um exercício feito para você sentir melhor as costas.",
+    "Costas: carga menor do que você aguenta, ombros para baixo antes de puxar, pense em puxar com os cotovelos e segure 1s apertando no fim. Se sentir mais o braço que as costas, baixe o peso.",
+    "Bi-set: dois exercícios seguidos sem descanso entre eles, descanso só depois do segundo. Deixa o treino mais curto e mais puxado.",
+    "Progressão dupla: use um peso em que você faça o MÍNIMO da faixa. Quando fizer o MÁXIMO em todas as séries com boa técnica, aumente o peso e volte ao mínimo. O app sugere a carga do dia a partir do último treino.",
+    "Travou no mesmo peso por 2 treinos seguidos? Mantenha a carga e busque +1 repetição por série. Se continuar travado, baixe 10% e suba de novo.",
+    "Termine as séries com 1 a 2 repetições sobrando, sem falhar a técnica.",
+    "Cardio sempre depois da musculação. Ele começa em 15 min e sobe 2 min por semana completa, até 25 min.",
+    "Fora da academia, o que mais ajuda a voltar a emagrecer é andar: 8 a 10 mil passos na maioria dos dias.",
+    "Faltou tempo? Corte o cardio para 10 min ou pule o último exercício, nunca o primeiro.",
+    "A cada 6 a 8 semanas, faça 1 semana leve: mesmos exercícios, metade das séries e uns 10% menos peso."
+   ],
+   "treinos": [
+    {
+     "id": "p_A",
+     "nome": "Treino A · Peito e Costas",
+     "foco": "Supino pesado, puxada e remada, com cardio no fim",
+     "aquecimento": "5 min de bike leve + rotação de ombros com elástico",
+     "exercicios": [
+      {
+       "id": "p_chest_press",
+       "name": "Supino Máquina (Chest Press)",
+       "muscle": "Peitoral · Tríceps",
+       "sets": 4,
+       "reps": "6–10",
+       "rest": 120,
+       "exec": "Banco com as pegas na altura do meio do peito, escápulas juntas e apoiadas. Empurre forte até quase esticar os braços e volte em 3s, sentindo o peito alongar.",
+       "progress": "Faixa mais pesada que antes (6–10) para tirar o supino dos 22 kg: no primeiro treino, comece 1 placa acima. Fez 10 nas 4 séries? Suba 1 placa e volte para 6.",
+       "alt": [
+        {
+         "name": "Supino reto com halteres",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Supino reto no Smith",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_pulldown",
+       "name": "Puxada Alta com Pegada Neutra",
+       "muscle": "Dorsal · Bíceps",
+       "sets": 4,
+       "reps": "8–12",
+       "rest": 90,
+       "exec": "Pegada neutra (palmas uma de frente para a outra), um pouco mais fechada que os ombros. Antes de puxar, desça os ombros. Pense em levar os cotovelos até o bolso da calça, não em puxar com as mãos. Segure 1s embaixo e suba em 3s.",
+       "progress": "Só suba a placa se sentir as costas trabalhando em todas as repetições. Fez 12 nas 4 séries assim? +1 placa.",
+       "alt": [
+        {
+         "name": "Puxada alta pegada aberta",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Puxada no graviton",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_inc_db",
+       "name": "Supino Inclinado com Halteres",
+       "muscle": "Peitoral Superior",
+       "sets": 3,
+       "reps": "8–12",
+       "rest": 90,
+       "exec": "Banco a 30°. Halteres na linha do peito, cotovelos a ~45° do tronco. Desça em 3s até sentir o peito alongar e empurre para cima juntando levemente os halteres.",
+       "progress": "Fez 12 nas 3 séries? Suba 2 kg por halter.",
+       "alt": [
+        {
+         "name": "Supino inclinado na máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Supino inclinado no Smith",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "2 kg por halter"
+      },
+      {
+       "id": "p_seated_row",
+       "name": "Remada Máquina com Apoio no Peito",
+       "muscle": "Dorsal Médio · Romboides",
+       "sets": 3,
+       "reps": "10–12",
+       "rest": 90,
+       "exec": "Peito colado no apoio do começo ao fim. Puxe levando os cotovelos para trás e junte as escápulas, segure 1s apertando as costas e volte em 3s deixando as escápulas abrirem.",
+       "progress": "A pausa de 1s é obrigatória. Fez 12 nas 3 séries com pausa? +1 placa.",
+       "alt": [
+        {
+         "name": "Remada baixa no cabo",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Remada cavalinho máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_pec_deck",
+       "name": "Bi-set: Voador + Voador Inverso",
+       "muscle": "Peitoral · Posterior de Ombro",
+       "sets": 3,
+       "reps": "12–15 + 12–15",
+       "rest": 60,
+       "exec": "Faça o voador e, sem descanso, vire de frente para o encosto e faça o voador inverso. Descanse só depois dos dois. No voador, aperte o peito 1s; no inverso, abra os braços apertando as escápulas.",
+       "progress": "Peso anotado é o do voador. Fez 15 nos dois exercícios nas 3 séries? +1 placa no voador.",
+       "alt": [
+        {
+         "name": "Crossover + face pull no cabo",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_cardio_A",
+       "name": "Cardio Final · Esteira Inclinada",
+       "muscle": "Cardio",
+       "sets": 1,
+       "reps": "15 min",
+       "rest": 0,
+       "exec": "15 min a 5–5,5 km/h com 6–10% de inclinação, sem segurar no corrimão. Ritmo em que dá para falar frases curtas.",
+       "progress": "A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
+       "alt": [
+        {
+         "name": "Bicicleta",
+         "exec": "15 min em ritmo moderado."
+        },
+        {
+         "name": "Elíptico",
+         "exec": "15 min em ritmo moderado."
+        }
+       ],
+       "registro": "min"
+      }
+     ],
+     "duracao_est_min": 60
+    },
+    {
+     "id": "p_B",
+     "nome": "Treino B · Pernas e Core",
+     "foco": "Pernas em máquinas, sem impacto nos joelhos, e abdômen",
+     "aquecimento": "5 min de bike leve + 10 pontes de glúteo no solo",
+     "exercicios": [
+      {
+       "id": "p_legpress",
+       "name": "Leg Press 45°",
+       "muscle": "Quadríceps · Glúteos",
+       "sets": 4,
+       "reps": "8–12",
+       "rest": 120,
+       "exec": "Pés na largura do quadril, no meio da plataforma. Desça até 90° de joelho sem tirar o quadril do apoio e empurre pelo calcanhar. Não trave os joelhos.",
+       "progress": "Fez 12 nas 4 séries? +10 kg.",
+       "alt": [
+        {
+         "name": "Hack squat máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Agachamento no Smith",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "10 kg"
+      },
+      {
+       "id": "p_leg_curl_lying",
+       "name": "Mesa Flexora",
+       "muscle": "Posteriores de Coxa",
+       "sets": 3,
+       "reps": "10–12",
+       "rest": 75,
+       "exec": "Rolo logo acima do calcanhar, quadril colado no banco. Traga o calcanhar até o glúteo, segure 1s e desça em 3s.",
+       "progress": "Fez 12 nas 3 séries? +1 placa.",
+       "alt": [
+        {
+         "name": "Cadeira flexora",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_hipthrust",
+       "name": "Elevação Pélvica na Máquina ou Smith",
+       "muscle": "Glúteos · Posteriores",
+       "sets": 3,
+       "reps": "10–12",
+       "rest": 90,
+       "exec": "Ombros apoiados no banco, queixo levemente para baixo. Suba o quadril até o tronco ficar reto e aperte o glúteo 2s em cima.",
+       "progress": "Fez 12 nas 3 séries? +10 kg.",
+       "alt": [
+        {
+         "name": "Elevação pélvica com halter",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Ponte de glúteo no solo",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "10 kg"
+      },
+      {
+       "id": "p_leg_ext",
+       "name": "Cadeira Extensora",
+       "muscle": "Quadríceps",
+       "sets": 3,
+       "reps": "12–15",
+       "rest": 60,
+       "exec": "Estenda até esticar as pernas, aperte 1s no topo e desça em 3s. Sem impulso.",
+       "progress": "Fez 15 nas 3 séries? +1 placa.",
+       "alt": [
+        {
+         "name": "Agachamento isométrico na parede",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_calf",
+       "name": "Bi-set: Panturrilha + Abdominal na Máquina",
+       "muscle": "Panturrilha · Abdômen",
+       "sets": 3,
+       "reps": "15–20 + 12–15",
+       "rest": 60,
+       "exec": "Panturrilha: suba na ponta dos pés, segure 2s e desça alongando bem. Sem descanso, faça o abdominal na máquina, enrolando o tronco com o abdômen. Descanse depois dos dois.",
+       "progress": "Peso anotado é o da panturrilha. Fez 20 nas 3 séries? +10 kg.",
+       "alt": [
+        {
+         "name": "Panturrilha no leg press + prancha de 30–45s",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "10 kg"
+      },
+      {
+       "id": "p_cardio_B",
+       "name": "Cardio Final · Bicicleta",
+       "muscle": "Cardio",
+       "sets": 1,
+       "reps": "15 min",
+       "rest": 0,
+       "exec": "15 min pedalando em ritmo moderado, carga em que dá para conversar com algum esforço. A bicicleta poupa os joelhos depois do treino de pernas.",
+       "progress": "A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
+       "alt": [
+        {
+         "name": "Elíptico",
+         "exec": "15 min em ritmo moderado."
+        },
+        {
+         "name": "Esteira inclinada",
+         "exec": "15 min a 5 km/h com 6–8% de inclinação."
+        }
+       ],
+       "registro": "min"
+      }
+     ],
+     "duracao_est_min": 55
+    },
+    {
+     "id": "p_C",
+     "nome": "Treino C · Superiores e Braços",
+     "foco": "Costas primeiro para sentir melhor, depois peito, ombros e braços",
+     "aquecimento": "5 min de bike leve + rotação de ombros com elástico",
+     "exercicios": [
+      {
+       "id": "p_straight_pulldown",
+       "name": "Pulldown Braço Reto (ativação das costas)",
+       "muscle": "Dorsal",
+       "sets": 3,
+       "reps": "12–15",
+       "rest": 60,
+       "exec": "Primeiro exercício para \"acordar\" as costas. Braços quase retos, incline o tronco um pouco à frente e leve a barra até as coxas só com o ombro. Sinta a lateral das costas apertar e volte devagar.",
+       "progress": "Peso leve de propósito: o objetivo é sentir. Fez 15 nas 3 séries sentindo bem? +1 placa.",
+       "alt": [
+        {
+         "name": "Pullover na máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Pullover com halter",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_row_db",
+       "name": "Remada Unilateral com Halter",
+       "muscle": "Dorsal · Romboides",
+       "sets": 3,
+       "reps": "10–12 cada lado",
+       "rest": 75,
+       "exec": "Joelho e mão do mesmo lado apoiados no banco, costas retas. Puxe o halter em direção ao quadril, não ao peito, com o cotovelo rente ao corpo. Segure 1s em cima. Um lado por vez ajuda a sentir mais as costas.",
+       "progress": "Fez 12 dos dois lados nas 3 séries? +2 kg.",
+       "alt": [
+        {
+         "name": "Remada unilateral na máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Remada baixa no cabo com uma mão",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "2 kg"
+      },
+      {
+       "id": "p_inc_machine",
+       "name": "Supino Inclinado na Máquina",
+       "muscle": "Peitoral Superior",
+       "sets": 3,
+       "reps": "8–12",
+       "rest": 90,
+       "exec": "Pegas na altura da parte alta do peito. Empurre para cima e à frente, sem tirar as escápulas do banco. Volte em 3s.",
+       "progress": "Fez 12 nas 3 séries? +1 placa.",
+       "alt": [
+        {
+         "name": "Supino inclinado com halteres",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Supino inclinado no Smith",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_cable_fly",
+       "name": "Crossover no Cabo",
+       "muscle": "Peitoral",
+       "sets": 3,
+       "reps": "12–15",
+       "rest": 60,
+       "exec": "Polias na altura dos ombros, um passo à frente. Junte as mãos à frente do peito com os cotovelos levemente dobrados, aperte 1s e abra devagar até sentir o peito alongar.",
+       "progress": "Fez 15 nas 3 séries? +1 placa.",
+       "alt": [
+        {
+         "name": "Voador",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Crucifixo com halteres",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_shoulder_press",
+       "name": "Desenvolvimento Máquina",
+       "muscle": "Ombros · Tríceps",
+       "sets": 3,
+       "reps": "8–12",
+       "rest": 90,
+       "exec": "Costas apoiadas, pegas na altura dos ombros. Empurre para cima sem encolher os ombros e desça controlando.",
+       "progress": "Fez 12 nas 3 séries? +1 placa.",
+       "alt": [
+        {
+         "name": "Desenvolvimento com halteres sentado",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_lat_raise",
+       "name": "Elevação Lateral com Halteres",
+       "muscle": "Ombro Médio",
+       "sets": 3,
+       "reps": "12–20",
+       "rest": 45,
+       "exec": "Tronco levemente à frente, suba os halteres até a linha dos ombros com o cotovelo um pouco dobrado. Desça em 3s.",
+       "progress": "Fez 20 nas 3 séries sem balançar? +1 kg por halter.",
+       "alt": [
+        {
+         "name": "Elevação lateral no cabo",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Elevação lateral na máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 kg por halter"
+      },
+      {
+       "id": "p_tricep",
+       "name": "Bi-set: Tríceps Corda + Rosca com Halteres",
+       "muscle": "Tríceps · Bíceps",
+       "sets": 3,
+       "reps": "12–15 + 10–12",
+       "rest": 60,
+       "exec": "Tríceps na corda com os cotovelos colados ao corpo e, sem descanso, rosca com halteres girando o punho. Descanse depois dos dois.",
+       "progress": "Peso anotado é o do tríceps. Fez 15 nas 3 séries? +1 placa no tríceps; rosca +2 kg quando fizer 12.",
+       "alt": [
+        {
+         "name": "Tríceps na máquina + rosca no cabo",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "incremento": "1 placa"
+      },
+      {
+       "id": "p_cardio_C",
+       "name": "Cardio Final · Esteira Inclinada",
+       "muscle": "Cardio",
+       "sets": 1,
+       "reps": "15 min",
+       "rest": 0,
+       "exec": "15 min a 5–5,5 km/h com 6–10% de inclinação, sem segurar no corrimão.",
+       "progress": "A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
+       "alt": [
+        {
+         "name": "Tiros na bicicleta",
+         "exec": "8 tiros de 20s forte + 40s leve, com 3 min leves antes e depois."
+        },
+        {
+         "name": "Elíptico",
+         "exec": "15 min em ritmo moderado."
+        }
+       ],
+       "registro": "min"
+      }
+     ],
+     "duracao_est_min": 60
+    },
+    {
+     "id": "p_D",
+     "nome": "Treino D · Aeróbico",
+     "foco": "Aeróbico longo e leve, para gastar energia sem cansar as pernas",
+     "aquecimento": "5 min de caminhada leve",
+     "exercicios": [
+      {
+       "id": "p_cardio_D",
+       "name": "Aeróbico Contínuo",
+       "muscle": "Cardio",
+       "sets": 1,
+       "reps": "40 min",
+       "rest": 0,
+       "exec": "40 a 45 min de esteira inclinada (5–5,5 km/h, 6–10%), bicicleta ou elíptico, em ritmo em que dá para conversar com algum esforço. Pode dividir entre dois aparelhos.",
+       "progress": "Comece com 40 min. Quando ficar fácil, suba a inclinação ou a carga da bicicleta antes de aumentar o tempo, até 50 min.",
+       "alt": [
+        {
+         "name": "Tiros na bicicleta (no máximo 1x por semana, nunca na véspera do treino B)",
+         "exec": "5 min leves, 10 tiros de 20s forte + 40s leve, e 5 min leves no fim."
+        },
+        {
+         "name": "Caminhada rápida na rua",
+         "exec": "45 min em ritmo firme."
+        }
+       ],
+       "registro": "min"
+      },
+      {
+       "id": "p_core_D",
+       "name": "Prancha",
+       "muscle": "Abdômen · Core",
+       "sets": 3,
+       "reps": "20–40s",
+       "rest": 45,
+       "exec": "Antebraços no chão, corpo em linha reta do ombro ao calcanhar, abdômen e glúteo contraídos. Se ficar pesado, apoie os joelhos.",
+       "progress": "Chegou a 40s nas 3 séries? Aumente 10s.",
+       "alt": [
+        {
+         "name": "Prancha com joelhos apoiados",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        },
+        {
+         "name": "Abdominal na máquina",
+         "exec": "Mesmas séries, repetições e descanso do exercício original."
+        }
+       ],
+       "registro": "seg"
+      }
+     ],
+     "duracao_est_min": 50
+    }
+   ]
+  }
+ ]
+}

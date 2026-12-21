@@ -1,0 +1,33 @@
+{
+  "id": "./treino_pedro.html",
+  "name": "Treino Pedro",
+  "short_name": "Treino Pedro",
+  "description": "Ficha de treino",
+  "lang": "pt-BR",
+  "start_url": "./treino_pedro.html",
+  "scope": "./treino_pedro.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
+  "icons": [
+    {
+      "src": "icons/pd-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/pd-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/pd-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

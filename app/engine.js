@@ -11,6 +11,12 @@
      gsUrl: 'https://script.google.com/macros/s/.../exec'  // vazio = só salva no celular
    };
 
+   Opcionais (desligados se ausentes):
+     fases: false        // esconde Fase 1/Fase 2 (o plano fica sempre como está)
+     evolucao: true      // aba Histórico mostra a evolução de carga de cada exercício
+     historico: 'planos/x-historico.json' // treinos antigos ({logs:[...]}), importados uma vez
+                                           // por aparelho e enviados para a planilha
+
    O visual (cores, fontes, cantos) é definido na própria página, sobrescrevendo
    as variáveis CSS de app/engine.css.
    ═══════════════════════════════════════════════════════════════════ */
@@ -20,6 +26,7 @@ const APP = window.APP || {};
 const GS_URL = APP.gsUrl || '';
 const VERSION = APP.versao || '';
 const P = (APP.id || 'app') + '_';
+const FASES = APP.fases !== false;
 
 /* ════════════════════ UTILITÁRIOS ════════════════════ */
 const $ = s => document.querySelector(s);
@@ -99,7 +106,7 @@ let pending = lsGet(LS.pend, []);      // registros a enviar (grava/edita)
 let pendingDel = lsGet(LS.del, []);    // ids a apagar
 let sess = lsGet(LS.sess, {});         // treinos em andamento (séries marcadas)
 const ui = { who: lsGet(LS.who, null), view: 'hoje', open: null, openFromHoje: false, info: {} };
-function fase(p) { return (lsGet(LS.fase, {})[p || ui.who]) || 1; }
+function fase(p) { return FASES ? (lsGet(LS.fase, {})[p || ui.who]) || 1 : 1; }
 function setFase(p, f) { const o = lsGet(LS.fase, {}); o[p] = f; lsSet(LS.fase, o); }
 function persist() { lsSet(LS.logs, logs); lsSet(LS.pend, pending); lsSet(LS.del, pendingDel); }
 
@@ -278,6 +285,7 @@ function render() {
 }
 
 function phaseBar() {
+  if (!FASES) return '';
   const f = fase();
   return `<div class="phase"><span class="muted" style="font-size:13px">Fase</span>
     <div class="seg"><button data-f="1" class="${f === 1 ? 'on' : ''}">Fase 1</button><button data-f="2" class="${f === 2 ? 'on' : ''}">Fase 2</button></div>
@@ -311,7 +319,7 @@ function viewTreino(t, back, item) {
   let h = '';
   if (back) h += `<button class="btn sm" data-back style="margin-top:14px">← Voltar</button>`;
   h += `<h2>${esc(t.nome)}</h2><div class="sub">${esc(t.foco)} · ~${t.duracao_est_min} min</div>
-    <div class="exmeta" style="margin-top:8px">${item && item.opcional ? '<span class="pill w">Opcional</span>' : ''}<span class="pill p">Fase ${f}</span>${feito ? '<span class="pill w">✓ Feito hoje</span>' : ''}</div>`;
+    <div class="exmeta" style="margin-top:8px">${item && item.opcional ? '<span class="pill w">Opcional</span>' : ''}${FASES ? `<span class="pill p">Fase ${f}</span>` : ''}${feito ? '<span class="pill w">✓ Feito hoje</span>' : ''}</div>`;
   h += t.tipo === 'cardio' ? cardioView(t, f) : strengthView(t, f);
   h += `<details class="rules card"><summary>📋 Regras do plano e dicas de evolução (toque para ver)</summary><ul class="clean" style="margin-top:8px">${p.regras.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>`;
   return h;
@@ -417,6 +425,7 @@ function viewHist() {
   const p = pessoa(ui.who), all = getLogs(ui.who), pend = new Set(pending.map(l => l.id));
   let h = `<h2>Histórico</h2><div class="sub">${all.length} treino(s) registrado(s)</div>`;
   if (!all.length) return h + `<div class="empty">Nenhum treino ainda.<br>Finalize um treino para aparecer aqui.</div>`;
+  if (APP.evolucao && temForca(p)) h += viewEvo(p, all);
   h += `<div class="card"><div class="label">${temForca(p) ? 'Volume por treino (kg levantados)' : 'Minutos e km por semana'}</div><div class="chartbox"><canvas id="chart"></canvas></div></div>`;
   const weeks = {};
   all.forEach(l => { const w = mondayOf(l.data); (weeks[w] = weeks[w] || []).push(l); });
@@ -427,13 +436,71 @@ function viewHist() {
     L.forEach(l => {
       const t = treinoById(l.treinoId);
       h += `<div class="log"><div class="sp"><div class="lt">${esc(t ? t.nome : l.treinoNome)}${pend.has(l.id) ? '<span class="pend">a enviar</span>' : ''}</div>
-        <div class="ld">${DIAS[dayIdx(parseYmd(l.data))]} ${dm(l.data)} · Fase ${l.fase} · ${summary(l)}${l.rpe != null ? ' · esforço ' + l.rpe + '/10' : ''}</div>
+        <div class="ld">${DIAS[dayIdx(parseYmd(l.data))]} ${dm(l.data)} · ${FASES ? 'Fase ' + l.fase + ' · ' : ''}${summary(l)}${l.detalhes.origem ? ' · ' + esc(l.detalhes.origem) : ''}${l.rpe != null ? ' · esforço ' + l.rpe + '/10' : ''}</div>
         ${l.obs ? `<div class="ld">“${esc(l.obs)}”</div>` : ''}</div>
         <div class="act"><button data-edit="${l.id}" aria-label="Editar">✎</button><button data-del="${l.id}" aria-label="Apagar">🗑</button></div></div>`;
     });
     h += `</div>`;
   });
   return h;
+}
+/* evolução de carga: por exercício, maior peso do dia e 1RM estimado (Epley) */
+function evoData(all) {
+  const m = new Map();
+  all.slice().reverse().forEach(l => {
+    if (!l.detalhes || l.detalhes.tipo === 'cardio') return;
+    (l.detalhes.exercicios || []).forEach(e => {
+      if (e.feito_como) return; // feito com alternativa: outra carga, fica fora
+      const s = (e.series || []).filter(x => x.feito && num(x.carga) > 0 && num(x.reps) > 0);
+      if (!s.length) return;
+      const top = Math.max(...s.map(x => num(x.carga)));
+      const reps = Math.max(...s.filter(x => num(x.carga) === top).map(x => num(x.reps)));
+      const rm = Math.max(...s.map(x => num(x.carga) * (1 + num(x.reps) / 30)));
+      if (!m.has(e.id)) m.set(e.id, { id: e.id, name: e.name, pts: [] });
+      const o = m.get(e.id); o.name = e.name;
+      const prev = o.pts.find(x => x.data === l.data);
+      if (prev) { if (top > prev.top || (top === prev.top && reps > prev.reps)) Object.assign(prev, { top, reps }); prev.rm = Math.max(prev.rm, rm); }
+      else o.pts.push({ data: l.data, top, reps, rm });
+    });
+  });
+  return m;
+}
+function evoList(p, all) {
+  const m = evoData(all), plan = [], old = [];
+  p.treinos.forEach(t => (t.exercicios || []).forEach(e => { if (m.has(e.id) && !plan.includes(m.get(e.id))) { m.get(e.id).name = e.name; plan.push(m.get(e.id)); } }));
+  m.forEach(o => { if (!plan.includes(o)) old.push(o); });
+  old.sort((a, b) => b.pts[b.pts.length - 1].data.localeCompare(a.pts[a.pts.length - 1].data));
+  return { plan, old };
+}
+function viewEvo(p, all) {
+  const { plan, old } = evoList(p, all), list = plan.concat(old);
+  if (!list.length) return '';
+  if (!list.some(o => o.id === ui.evo)) ui.evo = list[0].id;
+  const o = list.find(x => x.id === ui.evo), a = o.pts[0], z = o.pts[o.pts.length - 1];
+  const best = o.pts.reduce((b, x) => x.top > b.top || (x.top === b.top && x.reps > b.reps) ? x : b, a);
+  const opt = x => `<option value="${esc(x.id)}" ${x.id === ui.evo ? 'selected' : ''}>${esc(x.name)} (${x.pts.length})</option>`;
+  const kg = x => `${fmtNum(x.top)} kg × ${fmtNum(x.reps, 0)}`;
+  const dif = z.rm - a.rm, sig = Math.abs(dif) < .5 ? 'igual' : (dif > 0 ? '+' : '−') + fmtNum(Math.abs(dif), 0) + ' kg';
+  return `<div class="card"><div class="label">Evolução de carga</div>
+    <div class="fld" style="margin-top:6px"><select id="evoEx">${plan.length ? `<optgroup label="No plano atual">${plan.map(opt).join('')}</optgroup>` : ''}${old.length ? `<optgroup label="Fora do plano atual">${old.map(opt).join('')}</optgroup>` : ''}</select></div>
+    <div class="evo">
+      <div><span class="label">Primeiro</span><b>${kg(a)}</b><span class="muted">${dm(a.data)}</span></div>
+      <div><span class="label">Último</span><b>${kg(z)}</b><span class="muted">${dm(z.data)}</span></div>
+      <div><span class="label">Recorde</span><b>${kg(best)}</b><span class="muted">${dm(best.data)}</span></div>
+    </div>
+    <div class="note">1RM estimado: ${fmtNum(a.rm, 0)} → ${fmtNum(z.rm, 0)} kg (${sig}) em ${o.pts.length} treino(s).</div>
+    <div class="chartbox"><canvas id="evoChart"></canvas></div></div>`;
+}
+let evoChart;
+function drawEvo(V, legend) {
+  const cv = $('#evoChart'); if (evoChart) { evoChart.destroy(); evoChart = null; }
+  if (!cv) return;
+  const { plan, old } = evoList(pessoa(ui.who), getLogs(ui.who)), o = plan.concat(old).find(x => x.id === ui.evo); if (!o) return;
+  evoChart = new Chart(cv, { type: 'line', data: { labels: o.pts.map(x => dm(x.data)), datasets: [
+    { label: 'Maior peso do dia (kg)', data: o.pts.map(x => x.top), borderColor: V('--p'), backgroundColor: V('--p'), tension: .2, pointRadius: 4 },
+    { label: '1RM estimado (kg)', data: o.pts.map(x => Math.round(x.rm)), borderColor: V('--dim2'), backgroundColor: V('--dim2'), borderDash: [6, 4], tension: .2, pointRadius: 2 }
+  ] }, options: { responsive: true, maintainAspectRatio: false, plugins: Object.assign({}, legend, { tooltip: { callbacks: {
+    afterLabel: c => c.datasetIndex === 0 ? fmtNum(o.pts[c.dataIndex].reps, 0) + ' reps' : '' } } }), scales: { y: { beginAtZero: false } } } });
 }
 let chart;
 function drawChart() {
@@ -444,6 +511,7 @@ function drawChart() {
   if (V('--font-n')) Chart.defaults.font.family = V('--font-n');
   const p = pessoa(ui.who), all = getLogs(ui.who).slice().reverse();
   const legend = { legend: { labels: { boxWidth: 10, font: { size: 11 } } } };
+  if (APP.evolucao) drawEvo(V, legend);
   if (temForca(p)) {
     const forca = all.filter(l => l.detalhes.tipo !== 'cardio');
     const labels = [...new Set(forca.map(l => l.data))];
@@ -468,7 +536,7 @@ function drawChart() {
 function viewCfg() {
   const p = pessoa(ui.who), fc = lsGet(LS.fc, {})[ui.who] || '';
   let h = `<h2>Ajustes · ${esc(p.nome)}</h2>` + phaseBar() +
-    `<div class="card note">A fase é escolhida manualmente. Passe para a <b>Fase 2</b> quando estiver cumprindo o que diz “Como evoluir” na maioria dos exercícios.</div>`;
+    (FASES ? `<div class="card note">A fase é escolhida manualmente. Passe para a <b>Fase 2</b> quando estiver cumprindo o que diz “Como evoluir” na maioria dos exercícios.</div>` : '');
   if (p.fc_opcional) h += `<div class="card"><div class="label">Limite de batimentos (opcional)</div>
     <div class="note">Se usar relógio ou cinta, coloque aqui o limite combinado. Ele aparece na tela do timer.</div>
     <div class="fld"><input id="fcIn" inputmode="numeric" placeholder="ex.: 150" value="${esc(fc)}"></div></div>`;
@@ -678,6 +746,9 @@ function bindEvents() {
     if ('install' in d) { if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; render(); }); } return; }
     if (d.rest) { if (d.rest === 'skip') stopRest(); else { rest.end += 15000; rest.total += 15; rest.beeped = false; $('#rest').classList.remove('end'); } return; }
   });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'evoEx') { ui.evo = e.target.value; render(); }
+  });
   document.addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.in) {
@@ -707,6 +778,23 @@ function registerSW() {
   navigator.serviceWorker.register('sw.js', { scope: './' + APP.pagina }).catch(() => {});
 }
 
+/* ════════════════════ HISTÓRICO ANTIGO (importado uma vez) ════════════════════ */
+async function importHistorico() {
+  if (!APP.historico || lsGet(P + 'hist_import', false)) return;
+  try {
+    const r = await fetch(APP.historico + (APP.historico.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(), ids = new Set(logs.map(l => l.id)), keys = new Set(logs.map(keyOf));
+    let n = 0;
+    (j.logs || []).map(norm).forEach(l => {
+      if (ids.has(l.id) || keys.has(keyOf(l))) return;
+      logs.push(l); pending.push(l); n++;
+    });
+    persist(); lsSet(P + 'hist_import', true);
+    if (n) toast(`${n} treinos antigos importados ✓`);
+  } catch (e) { /* sem internet: tenta de novo na próxima abertura */ }
+}
+
 /* ════════════════════ INÍCIO ════════════════════ */
 async function init() {
   mountSkeleton();
@@ -719,6 +807,7 @@ async function init() {
   else $('#people').style.display = 'none';
   bindEvents();
   logs = dedupe(logs.map(norm)); persist(); saveSess();
+  await importHistorico();
   render();
   if (G && pessoa(G.who)) { ui.who = G.who; render(); gtOpen(); }
   sync();

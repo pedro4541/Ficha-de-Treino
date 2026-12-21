@@ -174,7 +174,7 @@ details.rules summary::-webkit-details-marker{display:none;}
 .rpes button{padding:10px 0;border-radius:8px;background:var(--bg);border:1px solid var(--c2);font-weight:800;font-size:14px;}
 .rpes button.on{background:var(--hi);color:var(--hi-txt);}
 .fld{margin-top:14px;}
-.fld input,.fld textarea{width:100%;background:var(--bg);border:1px solid var(--c2);border-radius:10px;padding:11px;font-size:16px;}
+.fld input,.fld textarea,.fld select{width:100%;background:var(--bg);border:1px solid var(--c2);border-radius:10px;padding:11px;font-size:16px;}
 .fld textarea{min-height:70px;resize:vertical;}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .toast{position:fixed;left:50%;top:calc(var(--safe-t) + 12px);transform:translateX(-50%);background:var(--hi);color:var(--hi-txt);font-weight:700;font-size:14px;padding:10px 16px;border-radius:12px;z-index:80;display:none;max-width:90%;text-align:center;}
@@ -190,3 +190,10 @@ footer{text-align:center;color:var(--dim);opacity:.6;font-size:11px;margin:30px 
 #ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
 .logo .mark,.ver{flex-shrink:0;}
 @media(max-width:420px){.sync span{display:none;}.logo{font-size:15px;letter-spacing:.2px;}}
+
+/* evolução de carga (APP.evolucao) */
+.fld select{color:var(--txt);font-family:inherit;}
+.evo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 8px;}
+.evo>div{background:var(--bg);border:1px solid var(--c2);border-radius:var(--r-sm,8px);padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0;}
+.evo b{font-size:15px;white-space:nowrap;}
+.evo .muted{font-size:12px;}

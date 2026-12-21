@@ -4,12 +4,13 @@ Apps de treino publicados no GitHub Pages (`https://pedro4541.github.io/Ficha-de
 
 | App | Página | Plano | Planilha |
 |---|---|---|---|
-| Caroline & Pedro | `treinos.html` | (dentro do HTML) | Apps Script próprio |
+| Caroline & Pedro (antigo) | `treinos.html` | (dentro do HTML) | Apps Script próprio |
+| Pedro | `treino_pedro.html` | `planos/pedro.json` (+ `planos/pedro-historico.json`) | Apps Script próprio (a configurar) |
 | Corrida 10K (antes 5K) | `5k.html` | (dentro do HTML) | Apps Script próprio |
 | Nat & Vlad | `treino_natalie_vlad.html` | `planos/natalie-vlad.json` | Apps Script próprio |
 | Matheus | `treino_matheus.html` | `planos/matheus.json` | Apps Script próprio |
 
-## Motor compartilhado (Nat & Vlad, Matheus e próximos)
+## Motor compartilhado (Nat & Vlad, Matheus, Pedro e próximos)
 
 ```
 app/engine.js     ← toda a lógica (telas, timers, sync, gráficos)
@@ -20,7 +21,9 @@ backend/apps-script.gs ← backend único (cada app implanta uma cópia com sua 
 ```
 
 Cada página (`treino_*.html`) só define o tema (variáveis CSS) e `window.APP`
-(id, título, versão, plano e URL `/exec` do Apps Script).
+(id, título, versão, plano e URL `/exec` do Apps Script). Opções extras:
+`fases: false` (sem Fase 1/2), `evolucao: true` (evolução de carga por exercício no Histórico)
+e `historico: 'planos/x-historico.json'` (treinos antigos importados uma vez para a planilha).
 
 ### Novo app
 1. Crie `planos/<nome>.json` no mesmo formato dos existentes.
