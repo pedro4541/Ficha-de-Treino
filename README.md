@@ -23,7 +23,8 @@ backend/apps-script.gs ← backend único (cada app implanta uma cópia com sua 
 Cada página (`treino_*.html`) só define o tema (variáveis CSS) e `window.APP`
 (id, título, versão, plano e URL `/exec` do Apps Script). Opções extras:
 `fases: false` (sem Fase 1/2), `evolucao: true` (evolução de carga por exercício no Histórico)
-e `historico: 'planos/x-historico.json'` (treinos antigos importados uma vez para a planilha).
+`historico: 'planos/x-historico.json'` (treinos antigos importados uma vez para a planilha)
+e `recolher: true` (exercícios abrem e fecham tocando no nome). No plano, `registro: 'cardio'` registra minutos, km, inclinação/carga e velocidade.
 
 ### Novo app
 1. Crie `planos/<nome>.json` no mesmo formato dos existentes.

@@ -197,3 +197,8 @@ footer{text-align:center;color:var(--dim);opacity:.6;font-size:11px;margin:30px 
 .evo>div{background:var(--bg);border:1px solid var(--c2);border-radius:var(--r-sm,8px);padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0;}
 .evo b{font-size:15px;white-space:nowrap;}
 .evo .muted{font-size:12px;}
+.set.cd,.hdr.cd{grid-template-columns:repeat(4,minmax(0,1fr)) 50px;}
+.set.cd input{padding:9px 4px;}
+.exh[data-fold]{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;}
+.fchev{color:var(--dim);font-size:14px;width:18px;text-align:center;flex-shrink:0;}
+.ex.fold .exh{padding-bottom:12px;}

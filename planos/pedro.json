@@ -131,14 +131,14 @@
        "incremento": "1 placa"
       },
       {
-       "id": "p_cardio_A",
+       "id": "p_esteira",
        "name": "Cardio Final · Esteira Inclinada",
        "muscle": "Cardio",
        "sets": 1,
        "reps": "15 min",
        "rest": 0,
-       "exec": "15 min a 5–5,5 km/h com 6–10% de inclinação, sem segurar no corrimão. Ritmo em que dá para falar frases curtas.",
-       "progress": "A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
+       "exec": "15 min a 5–5,5 km/h com 6–10% de inclinação, sem segurar no corrimão. Ritmo em que dá para falar frases curtas. Anote minutos, km, inclinação (ou carga na bike) e a velocidade máxima.",
+       "progress": "Meta: mais km nos mesmos minutos. A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
        "alt": [
         {
          "name": "Bicicleta",
@@ -149,7 +149,7 @@
          "exec": "15 min em ritmo moderado."
         }
        ],
-       "registro": "min"
+       "registro": "cardio"
       }
      ],
      "duracao_est_min": 60
@@ -254,14 +254,14 @@
        "incremento": "10 kg"
       },
       {
-       "id": "p_cardio_B",
+       "id": "p_bike",
        "name": "Cardio Final · Bicicleta",
        "muscle": "Cardio",
        "sets": 1,
        "reps": "15 min",
        "rest": 0,
-       "exec": "15 min pedalando em ritmo moderado, carga em que dá para conversar com algum esforço. A bicicleta poupa os joelhos depois do treino de pernas.",
-       "progress": "A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
+       "exec": "15 min pedalando em ritmo moderado, carga em que dá para conversar com algum esforço. A bicicleta poupa os joelhos depois do treino de pernas. Anote minutos, km, inclinação (ou carga na bike) e a velocidade máxima.",
+       "progress": "Meta: mais km nos mesmos minutos. A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
        "alt": [
         {
          "name": "Elíptico",
@@ -272,7 +272,7 @@
          "exec": "15 min a 5 km/h com 6–8% de inclinação."
         }
        ],
-       "registro": "min"
+       "registro": "cardio"
       }
      ],
      "duracao_est_min": 55
@@ -423,14 +423,14 @@
        "incremento": "1 placa"
       },
       {
-       "id": "p_cardio_C",
+       "id": "p_esteira",
        "name": "Cardio Final · Esteira Inclinada",
        "muscle": "Cardio",
        "sets": 1,
        "reps": "15 min",
        "rest": 0,
-       "exec": "15 min a 5–5,5 km/h com 6–10% de inclinação, sem segurar no corrimão.",
-       "progress": "A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
+       "exec": "15 min a 5–5,5 km/h com 6–10% de inclinação, sem segurar no corrimão. Anote minutos, km, inclinação (ou carga na bike) e a velocidade máxima.",
+       "progress": "Meta: mais km nos mesmos minutos. A cada semana em que fizer os 4 treinos, +2 min, até 25 min.",
        "alt": [
         {
          "name": "Tiros na bicicleta",
@@ -441,7 +441,7 @@
          "exec": "15 min em ritmo moderado."
         }
        ],
-       "registro": "min"
+       "registro": "cardio"
       }
      ],
      "duracao_est_min": 60
@@ -459,7 +459,7 @@
        "sets": 1,
        "reps": "40 min",
        "rest": 0,
-       "exec": "40 a 45 min de esteira inclinada (5–5,5 km/h, 6–10%), bicicleta ou elíptico, em ritmo em que dá para conversar com algum esforço. Pode dividir entre dois aparelhos.",
+       "exec": "40 a 45 min de esteira inclinada (5–5,5 km/h, 6–10%), bicicleta ou elíptico, em ritmo em que dá para conversar com algum esforço. Pode dividir entre dois aparelhos. Anote minutos, km, inclinação (ou carga na bike) e a velocidade máxima.",
        "progress": "Comece com 40 min. Quando ficar fácil, suba a inclinação ou a carga da bicicleta antes de aumentar o tempo, até 50 min.",
        "alt": [
         {
@@ -471,7 +471,7 @@
          "exec": "45 min em ritmo firme."
         }
        ],
-       "registro": "min"
+       "registro": "cardio"
       },
       {
        "id": "p_core_D",

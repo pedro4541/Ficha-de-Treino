@@ -11,9 +11,13 @@
      gsUrl: 'https://script.google.com/macros/s/.../exec'  // vazio = só salva no celular
    };
 
+   Exercício com registro 'cardio' (no plano): uma linha com minutos, km, inclinação
+   (ou carga na bike) e velocidade máxima; o Histórico mostra km e ritmo médio.
+
    Opcionais (desligados se ausentes):
      fases: false        // esconde Fase 1/Fase 2 (o plano fica sempre como está)
      evolucao: true      // aba Histórico mostra a evolução de carga de cada exercício
+     recolher: true      // cada exercício abre/fecha tocando no nome; os concluídos fecham sozinhos
      historico: 'planos/x-historico.json' // treinos antigos ({logs:[...]}), importados uma vez
                                            // por aparelho e enviados para a planilha
 
@@ -212,6 +216,22 @@ function tiroSteps(e) {
 }
 const kmOf = steps => steps.reduce((a, s) => a + (s.vel ? s.vel * (s.done != null ? s.done : s.sec) / 3600 : 0), 0);
 
+/* cardio: linha única com minutos, km, inclinação/carga e velocidade máxima */
+const ritmo = x => num(x.min) > 0 && num(x.km) > 0 ? num(x.km) / (num(x.min) / 60) : 0;
+function cardioTxt(x) {
+  const p = [];
+  if (num(x.min)) p.push(fmtNum(num(x.min), 0) + ' min');
+  if (num(x.km)) p.push(fmtNum(num(x.km), 2) + ' km');
+  if (num(x.incl)) p.push('incl./carga ' + fmtNum(num(x.incl)));
+  if (num(x.vel)) p.push('até ' + fmtNum(num(x.vel)) + ' km/h');
+  if (ritmo(x)) p.push('média ' + fmtNum(ritmo(x)) + ' km/h');
+  return p.join(' · ');
+}
+function sugestaoCardio(last) {
+  const x = last && last.series[0]; if (!x || !num(x.km) || !num(x.min)) return '';
+  return `💡 Hoje: tente passar de <b>${fmtNum(num(x.km), 2)} km</b> em ${fmtNum(num(x.min), 0)} min (média de ${fmtNum(ritmo(x))} km/h na última vez).`;
+}
+
 /* sugestão de carga (progressão dupla) a partir do último treino */
 function repRange(reps) {
   const m = String(reps).match(/(\d+)\s*[–-]\s*(\d+)/);
@@ -331,24 +351,31 @@ function strengthView(t, f) {
   exs.forEach((e, i) => {
     const st = exState(t.id, e), nd = st.sets.slice(0, e.sets).filter(s => s.d).length, all = nd >= e.sets;
     const reg = registro(e);
-    const last = reg === 'carga' ? lastFor(e.id) : null;
+    const last = reg === 'carga' || reg === 'cardio' ? lastFor(e.id) : null;
     const comoAlt = st.como ? e.alt.find(a => a.name === st.como) : null;
     const open = ui.info[e.id];
-    h += `<div class="ex ${all ? 'done' : ''}">
-      <div class="exh"><div class="exn">${i + 1}</div><div class="sp"><div class="exname">${esc(e.name)}</div>
+    const st0 = getSess(t.id), fold = APP.recolher && ((st0.fold || {})[e.id] !== undefined ? st0.fold[e.id] : all);
+    h += `<div class="ex ${all ? 'done' : ''} ${fold ? 'fold' : ''}">
+      <div class="exh"${APP.recolher ? ` data-fold="${t.id}|${e.id}|${all ? 1 : 0}"` : ''}><div class="exn">${i + 1}</div><div class="sp"><div class="exname">${esc(e.name)}</div>
         ${comoAlt ? `<div class="alt-on">Fazendo: ${esc(comoAlt.name)}</div>` : ''}
         <div class="exmeta"><span class="pill">${esc(e.muscle)}</span><span class="pill">${reg === 'min' ? esc(e.reps) : e.sets + ' × ' + esc(e.reps)}</span>${e.rest ? `<span class="pill">descanso ${e.rest}s</span>` : ''}</div></div>
-        <span class="cnt">${nd}/${e.sets}</span></div>`;
-    if (last) h += `<div class="last">Última vez (${dm(last.data)}): ${last.series.map(s => `${esc(s.carga || '–')}kg×${esc(s.reps || '–')}`).join(' · ')}</div>`;
-    const sg = sugestao(e, last); if (sg) h += `<div class="tip">${sg}</div>`;
+        <span class="cnt">${nd}/${e.sets}</span>${APP.recolher ? `<span class="fchev">${fold ? '▸' : '▾'}</span>` : ''}</div>`;
+    if (fold) { h += `</div>`; return; }
+    if (last && reg === 'cardio') h += `<div class="last">Última vez (${dm(last.data)}): ${esc(cardioTxt(last.series[0]))}</div>`;
+    else if (last) h += `<div class="last">Última vez (${dm(last.data)}): ${last.series.map(s => `${esc(s.carga || '–')}kg×${esc(s.reps || '–')}`).join(' · ')}</div>`;
+    const sg = reg === 'cardio' ? sugestaoCardio(last) : sugestao(e, last); if (sg) h += `<div class="tip">${sg}</div>`;
     if (reg === 'tiros') h += `<div class="sets"><button class="btn w full" data-tiros="${t.id}|${e.id}">▶ Começar tiros guiados (${e.sets}x)</button></div>`;
     h += `<div class="sets">`;
     if (reg === 'carga') h += `<div class="hdr"><span>Série</span><span>Peso (kg)</span><span>Repetições</span><span></span><span>Feito</span></div>`;
+    else if (reg === 'cardio') h += `<div class="hdr cd"><span>Minutos</span><span>Km</span><span>Incl. / carga</span><span>Vel. máx</span><span>Feito</span></div>`;
     else if (reg !== 'tiros') h += `<div class="hdr nl"><span>Série</span><span>${reg === 'seg' ? 'Segundos' : reg === 'min' ? 'Minutos' : 'Repetições'}</span><span></span><span>Feito</span></div>`;
     for (let s = 0; s < e.sets; s++) {
       const v = st.sets[s], ph = last && last.series[s] ? last.series[s] : null, ck = `<button class="chk" data-set="${t.id}|${e.id}|${s}">${v.d ? '✓' : ''}</button>`,
         cp = `<button class="cp" data-cp="${t.id}|${e.id}|${s}" title="Copiar para as séries seguintes" aria-label="Copiar para as séries seguintes"${s === e.sets - 1 ? ' disabled' : ''}>⇊</button>`;
-      if (reg === 'tiros') {
+      if (reg === 'cardio') {
+        const ph2 = ph || {}, f = (k, ph, im) => `<input inputmode="${im}" placeholder="${esc(ph)}" value="${esc(v[k] || '')}" data-in="${t.id}|${e.id}|${s}|${k}">`;
+        h += `<div class="set cd ${v.d ? 'ok' : ''}">${f('m', ph2.min || String(e.reps).replace(/\D+$/, ''), 'numeric')}${f('km', ph2.km || 'km', 'decimal')}${f('i', ph2.incl || '%', 'decimal')}${f('v', ph2.vel || 'km/h', 'decimal')}${ck}</div>`;
+      } else if (reg === 'tiros') {
         const iv = e.intervalos || { forte_s: 20, leve_s: 40 };
         h += `<div class="set nl ${v.d ? 'ok' : ''}"><span class="sn">Tiro ${s + 1}</span><span class="note">${iv.forte_s}s forte + ${iv.leve_s}s leve</span><span></span>${ck}</div>`;
       } else if (reg !== 'carga') {
@@ -418,7 +445,8 @@ function summary(l) {
   const d = l.detalhes || {};
   if (d.tipo === 'cardio') return `${fmtNum(d.minutos || 0, 0)} min · ~${fmtNum(d.km || 0, 1)} km` + (d.alternativa ? ` · ${esc(d.alternativa)}` : '');
   const n = (d.exercicios || []).reduce((a, e) => a + (e.series || []).filter(s => s.feito).length, 0);
-  return `${n} séries · volume ${fmtNum(d.volume || 0, 0)} kg`;
+  const km = (d.exercicios || []).reduce((a, e) => a + (e.series || []).filter(s => s.feito).reduce((b, s) => b + num(s.km || 0), 0), 0);
+  return `${n} séries · volume ${fmtNum(d.volume || 0, 0)} kg` + (km ? ` · ${fmtNum(km, 2)} km` : '');
 }
 const temForca = p => p.treinos.some(t => t.tipo !== 'cardio');
 function viewHist() {
@@ -451,6 +479,14 @@ function evoData(all) {
     if (!l.detalhes || l.detalhes.tipo === 'cardio') return;
     (l.detalhes.exercicios || []).forEach(e => {
       if (e.feito_como) return; // feito com alternativa: outra carga, fica fora
+      const c = (e.series || []).find(x => x.feito && ritmo(x) > 0);
+      if (c) {
+        if (!m.has(e.id)) m.set(e.id, { id: e.id, name: e.name, kind: 'cardio', pts: [] });
+        const o = m.get(e.id); o.name = e.name;
+        const pt = { data: l.data, km: num(c.km), min: num(c.min), rt: ritmo(c), incl: num(c.incl), vel: num(c.vel) };
+        const i = o.pts.findIndex(x => x.data === l.data); if (i >= 0) o.pts[i] = pt; else o.pts.push(pt);
+        return;
+      }
       const s = (e.series || []).filter(x => x.feito && num(x.carga) > 0 && num(x.reps) > 0);
       if (!s.length) return;
       const top = Math.max(...s.map(x => num(x.carga)));
@@ -477,6 +513,19 @@ function viewEvo(p, all) {
   if (!list.length) return '';
   if (!list.some(o => o.id === ui.evo)) ui.evo = list[0].id;
   const o = list.find(x => x.id === ui.evo), a = o.pts[0], z = o.pts[o.pts.length - 1];
+  const opt0 = x => `<option value="${esc(x.id)}" ${x.id === ui.evo ? 'selected' : ''}>${esc(x.name)} (${x.pts.length})</option>`;
+  const sel = `<div class="fld" style="margin-top:6px"><select id="evoEx">${plan.length ? `<optgroup label="No plano atual">${plan.map(opt0).join('')}</optgroup>` : ''}${old.length ? `<optgroup label="Fora do plano atual">${old.map(opt0).join('')}</optgroup>` : ''}</select></div>`;
+  if (o.kind === 'cardio') {
+    const best = o.pts.reduce((b, x) => x.rt > b.rt ? x : b, a), kmin = x => `${fmtNum(x.km, 2)} km em ${fmtNum(x.min, 0)} min`;
+    return `<div class="card"><div class="label">Evolução</div>${sel}
+    <div class="evo">
+      <div><span class="label">Primeiro</span><b>${kmin(a)}</b><span class="muted">${dm(a.data)}</span></div>
+      <div><span class="label">Último</span><b>${kmin(z)}</b><span class="muted">${dm(z.data)}${z.incl ? ' · incl./carga ' + fmtNum(z.incl) : ''}</span></div>
+      <div><span class="label">Melhor média</span><b>${fmtNum(best.rt)} km/h</b><span class="muted">${dm(best.data)}</span></div>
+    </div>
+    <div class="note">Velocidade média: ${fmtNum(a.rt)} → ${fmtNum(z.rt)} km/h em ${o.pts.length} treino(s).</div>
+    <div class="chartbox"><canvas id="evoChart"></canvas></div></div>`;
+  }
   const best = o.pts.reduce((b, x) => x.top > b.top || (x.top === b.top && x.reps > b.reps) ? x : b, a);
   const opt = x => `<option value="${esc(x.id)}" ${x.id === ui.evo ? 'selected' : ''}>${esc(x.name)} (${x.pts.length})</option>`;
   const kg = x => `${fmtNum(x.top)} kg × ${fmtNum(x.reps, 0)}`;
@@ -496,6 +545,15 @@ function drawEvo(V, legend) {
   const cv = $('#evoChart'); if (evoChart) { evoChart.destroy(); evoChart = null; }
   if (!cv) return;
   const { plan, old } = evoList(pessoa(ui.who), getLogs(ui.who)), o = plan.concat(old).find(x => x.id === ui.evo); if (!o) return;
+  if (o.kind === 'cardio') {
+    evoChart = new Chart(cv, { type: 'line', data: { labels: o.pts.map(x => dm(x.data)), datasets: [
+      { label: 'Distância (km)', data: o.pts.map(x => +x.km.toFixed(2)), borderColor: V('--p'), backgroundColor: V('--p'), tension: .2, pointRadius: 4, yAxisID: 'y' },
+      { label: 'Média (km/h)', data: o.pts.map(x => +x.rt.toFixed(1)), borderColor: V('--dim2'), backgroundColor: V('--dim2'), borderDash: [6, 4], tension: .2, pointRadius: 2, yAxisID: 'y1' }
+    ] }, options: { responsive: true, maintainAspectRatio: false, plugins: Object.assign({}, legend, { tooltip: { callbacks: {
+      afterLabel: c => c.datasetIndex === 0 ? fmtNum(o.pts[c.dataIndex].min, 0) + ' min' + (o.pts[c.dataIndex].incl ? ' · incl./carga ' + fmtNum(o.pts[c.dataIndex].incl) : '') : '' } } }),
+      scales: { y: { beginAtZero: true, position: 'left', title: { display: true, text: 'km' } }, y1: { beginAtZero: false, position: 'right', grid: { display: false }, title: { display: true, text: 'km/h' } } } } });
+    return;
+  }
   evoChart = new Chart(cv, { type: 'line', data: { labels: o.pts.map(x => dm(x.data)), datasets: [
     { label: 'Maior peso do dia (kg)', data: o.pts.map(x => x.top), borderColor: V('--p'), backgroundColor: V('--p'), tension: .2, pointRadius: 4 },
     { label: '1RM estimado (kg)', data: o.pts.map(x => Math.round(x.rm)), borderColor: V('--dim2'), backgroundColor: V('--dim2'), borderDash: [6, 4], tension: .2, pointRadius: 2 }
@@ -679,7 +737,9 @@ function doSave() {
     let vol = 0;
     det = { tipo: 'forca', exercicios: exercisesOf(t, fase()).map(e => {
       const st = exState(t.id, e);
-      const series = st.sets.slice(0, e.sets).map(s => ({ carga: s.c, reps: s.r, feito: !!s.d }));
+      const series = st.sets.slice(0, e.sets).map(s => registro(e) === 'cardio'
+        ? { min: s.m || '', km: s.km || '', incl: s.i || '', vel: s.v || '', feito: !!s.d || !!(s.m || s.km) }
+        : { carga: s.c, reps: s.r, feito: !!s.d });
       if (registro(e) === 'carga') series.forEach(s => { if (s.feito) vol += num(s.carga) * num(s.reps); });
       return { id: e.id, name: e.name, feito_como: st.como || '', series };
     }) };
@@ -699,6 +759,12 @@ function doSave() {
 /* ════════════════════ EVENTOS ════════════════════ */
 function bindEvents() {
   document.addEventListener('click', e => {
+    const fh = e.target.closest('[data-fold]');
+    if (fh && !e.target.closest('button,input,select,a')) {
+      const [tid, exId, done] = fh.dataset.fold.split('|'), ss = getSess(tid); ss.fold = ss.fold || {};
+      const cur = ss.fold[exId] !== undefined ? ss.fold[exId] : done === '1';
+      ss.fold[exId] = !cur; saveSess(); render(); return;
+    }
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.p) { if (d.p !== ui.who) stopRest(); ui.who = d.p; lsSet(LS.who, d.p); ui.open = null; ui.openFromHoje = false; ui.info = {}; render(); window.scrollTo(0, 0); return; }
@@ -711,7 +777,9 @@ function bindEvents() {
       unlockAudio();
       const [tid, exId, s] = d.set.split('|'), ex = exercisesOf(treinoById(tid), fase()).find(x => x.id === exId);
       const st = exState(tid, ex), v = st.sets[+s];
-      v.d = !v.d; saveSess(); render();
+      v.d = !v.d;
+      if (v.d && st.sets.slice(0, ex.sets).every(x => x.d)) { const ss = getSess(tid); if (ss.fold) delete ss.fold[exId]; } // concluído: fecha sozinho
+      saveSess(); render();
       if (v.d) {
         const nd = st.sets.slice(0, ex.sets).filter(x => x.d).length;
         if (ex.rest) startRest(ex.rest, nd >= ex.sets ? `${ex.name} ✓ — descanse e vá para o próximo` : `Descanso · ${ex.name}`);
