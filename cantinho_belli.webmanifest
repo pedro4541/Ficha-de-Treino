@@ -1,0 +1,18 @@
+{
+  "id": "./cantinho_belli.html",
+  "name": "Cantinho Belli",
+  "short_name": "Cantinho Belli",
+  "description": "Estoque, vendas e cobranças do Cantinho Belli",
+  "lang": "pt-BR",
+  "start_url": "./cantinho_belli.html",
+  "scope": "./cantinho_belli.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#a3164c",
+  "theme_color": "#a3164c",
+  "icons": [
+    { "src": "icons/cb-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/cb-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/cb-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

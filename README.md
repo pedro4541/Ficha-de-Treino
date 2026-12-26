@@ -9,6 +9,7 @@ Apps de treino publicados no GitHub Pages (`https://pedro4541.github.io/Ficha-de
 | Corrida 10K (antes 5K) | `5k.html` | (dentro do HTML) | Apps Script próprio |
 | Nat & Vlad | `treino_natalie_vlad.html` | `planos/natalie-vlad.json` | Apps Script próprio |
 | Matheus | `treino_matheus.html` | `planos/matheus.json` | Apps Script próprio |
+| Cantinho Belli (estoque e vendas) | `cantinho_belli.html` | — | `backend/cantinho-belli.gs` na planilha da Cátia |
 
 ## Motor compartilhado (Nat & Vlad, Matheus, Pedro e próximos)
 
@@ -35,3 +36,12 @@ e `recolher: true` (exercícios abrem e fecham tocando no nome). No plano, `regi
 5. Coloque a URL `/exec` em `gsUrl`.
 
 Atualizar o Apps Script: Implantar → Gerenciar implantações → lápis → **Nova versão** (nunca "Nova implantação").
+
+## Cantinho Belli
+
+`cantinho_belli.html` é um app separado (não usa o motor dos treinos): estoque, vendas, a receber, clientes,
+entregas, preços, ideias e planilhas. Os dados ficam só na planilha Google da dona; este repositório não
+guarda nenhum dado dela. O Apps Script (`backend/cantinho-belli.gs`) fica ligado à planilha (Extensões →
+Apps Script), roda `setup()` uma vez e é implantado como App da Web (executar como: eu · acesso: qualquer pessoa).
+A URL `/exec` vai em `CONFIG.gsUrl`. Toda chamada leva o hash da senha de 6 números; sem ela o script não
+lê nem grava nada (10 erros seguidos bloqueiam por 15 minutos).
