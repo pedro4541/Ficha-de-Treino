@@ -166,7 +166,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.8' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.9' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -506,13 +506,19 @@ function folhaVendas(vs, titulo){
 function folhaVenda(v){
   if (!v) return;
   abrir('Venda de '+dBR(v.data), '<p><b>'+esc(nomeCli(v))+'</b> · '+esc(FORMA[v.forma]||v.forma)+(v.entregue?'':' · <span class="badc">falta entregar</span>')+'</p>'+
+   '<div class="acts" style="margin-bottom:12px"><button class="btn '+(v.cid?'line':'')+' sm" id="vdC">'+ic('user',20)+(v.cid?'Trocar a cliente':'Escolher a cliente desta venda')+'</button></div>'+
    v.itens.map(i=>'<div class="parc"><span>'+i.qtd+'x '+esc(i.nome)+'</span><b>'+brl(i.qtd*i.preco)+'</b></div>').join('')+
    (v.desconto ? '<div class="parc"><span>'+(v.desconto>0?'Desconto':'Acréscimo')+'</span><b>'+brl(Math.abs(v.desconto))+'</b></div>' : '')+
    '<div class="bigtotal"><span>Total</span><b>'+brl(v.total)+'</b></div><p class="small okc">Lucro: '+brl(lucroVenda(v))+'</p>'+
    '<h3 style="margin-top:16px">Pagamento</h3>'+v.parcelas.map(p=>'<div class="parc"><span>'+(v.parcelas.length>1?p.n+'ª · ':'')+(p.pago?'recebido em '+dBR(p.pagoEm||p.venc):'vence '+dBR(p.venc))+'</span><b class="'+(p.pago?'okc':'')+'">'+brl(p.valor)+'</b></div>').join('')+
    '<h3 style="margin-top:18px">Resumo para a cliente</h3>'+botoesMsg(cliente(v.cid)?.tel, msgRecibo(v), 'Mandar no WhatsApp')+
    '<div style="margin-top:24px"><button class="btn bad full" id="vdX">Apagar esta venda</button><p class="small mut">Os produtos voltam para o estoque.</p></div>',
-   b => { ligarMsg(b, msgRecibo(v)); qv(b,'vdX').onclick = async () => { if (await confirmar('Apagar a venda?', 'A venda de '+brl(v.total)+' para '+nomeCli(v)+' sai do app, e os produtos voltam para o estoque.', 'Apagar venda', true)) { desfazerVenda(v); render(); toast('Venda apagada'); } }; });
+   b => { ligarMsg(b, msgRecibo(v));
+     qv(b,'vdC').onclick = () => { fecharCb=null; fechar(); abrir('Cliente desta venda', '<div class="acts"><button class="btn" id="ccB">'+ic('search',22)+'Buscar cliente</button><button class="btn line" id="ccN">'+ic('plus',22)+'Nova cliente</button></div>', bb => {
+       const pronto = c => { v.cid = c.id; v.cliente = c.nome; salvar(); render(); folhaVenda(v); toast('Venda ligada a '+primeiro(c.nome)); };
+       qv(bb,'ccB').onclick = () => { fecharCb=null; fechar(); folhaEscolherCliente(pronto); };
+       qv(bb,'ccN').onclick = () => { fecharCb=null; fechar(); folhaCliente(null, pronto); }; }); };
+     qv(b,'vdX').onclick = async () => { if (await confirmar('Apagar a venda?', 'A venda de '+brl(v.total)+' para '+nomeCli(v)+' sai do app, e os produtos voltam para o estoque.', 'Apagar venda', true)) { desfazerVenda(v); render(); toast('Venda apagada'); } }; });
 }
 function folhaAniv(lista){
   abrir('Aniversários da semana', lista.length ? lista.map(({c,k}) => { const tc = totalCliente(c); const msg = 'Feliz aniversário, '+primeiro(c.nome)+'! 🎉 Muita saúde e alegria para você!'+ASS;
