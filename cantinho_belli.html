@@ -162,7 +162,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.2' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.3' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -455,7 +455,7 @@ function tInicio(m){
   const aniv = anivSemana();
   m.innerHTML = '<section class="hero"><div class="wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="lab">Vendas no período</span>'+
    '<select class="per" id="per" aria-label="Período">'+[['mes','Este mês'],['passado','Mês passado'],['30','Últimos 30 dias'],['ano','Este ano'],['tudo','Tudo']].map(([k,l])=>'<option value="'+k+'"'+(k===per?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
-   '<div class="big">'+brl(tot)+'</div><div class="lab small">'+vs.length+' '+plural(vs.length,'venda','vendas')+'</div><svg id="graf" role="img" aria-label="Gráfico das vendas no período"></svg></div></section>'+
+   '<div class="big">'+brl(tot)+'</div><button class="lab small" id="verV" style="background:none;border:0;color:#fff;padding:6px 0;text-decoration:underline;min-height:40px">'+vs.length+' '+plural(vs.length,'venda','vendas')+(vs.length?' · ver a lista':'')+'</button><svg id="graf" role="img" aria-label="Gráfico das vendas no período"></svg></div></section>'+
    '<div class="wrap"><div class="rows">'+
    '<div class="row"><span class="t">Lucro</span><span class="v okc">'+brl(luc)+'</span></div>'+
    '<a class="row" href="#receber"><span class="t">A receber <span class="mut small">(tudo em aberto)</span></span><span class="v">'+brl(receber)+'</span></a>'+
@@ -465,6 +465,7 @@ function tInicio(m){
    .map(([i,l,k,n,s]) => '<button class="row" data-k="'+k+'"><span class="ic">'+ic(i)+'</span><span class="t">'+l+(s?'<br><span class="mut small">'+esc(s)+'</span>':'')+'</span>'+(n?'<span class="badge'+(k==='cob'&&atras?' bad':'')+'">'+n+'</span>':'<span class="mut small">nada</span>')+'<span class="chev">'+'›'+'</span></button>').join('')+
    '</div>'+(CONFIG.previa?'<p class="mut small" style="margin-top:16px">As vendas, clientes e compras desta prévia são de exemplo, para você ver como fica. O estoque é o da planilha da Cátia. Dá para apagar os exemplos em Mais.</p>':'')+'</div>';
   m.querySelector('#per').onchange = e => { per = e.target.value; render(); };
+  m.querySelector('#verV').onclick = () => { if (vs.length) folhaVendas(vs, nome); };
   m.querySelectorAll('button.row').forEach(b => b.onclick = () => {
     const k = b.dataset.k;
     if (k==='venc'){ filtroEst = {q:'',marca:'Todas',tipo:'venc'}; go('estoque'); }
@@ -490,6 +491,22 @@ function tInicio(m){
       (pontos.length? '<polygon fill="url(#gf)" points="'+xs(0)+','+(H-18)+' '+pts+' '+xs(pontos.length-1)+','+(H-18)+'"/><polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="'+pts+'"/><circle cx="'+xs(pontos.length-1)+'" cy="'+ys(pontos[pontos.length-1][1])+'" r="5" fill="#fff"/>'+
       '<text x="'+pad+'" y="'+(H-2)+'" fill="#fff" opacity=".8" font-size="13">'+esc(lab(pontos[0][0]))+'</text><text x="'+(W-pad)+'" y="'+(H-2)+'" fill="#fff" opacity=".8" font-size="13" text-anchor="end">'+esc(lab(pontos[pontos.length-1][0]))+'</text>' : ''); };
   const ro = new ResizeObserver(draw); ro.observe(svg); draw();
+}
+const FORMA = {pix:'Pix',dinheiro:'Dinheiro',cartao:'Cartão',fiado:'Fiado'};
+function folhaVendas(vs, titulo){
+  const l = [...vs].sort((a,b)=>a.data<b.data?1:-1);
+  abrir('Vendas · '+titulo, l.map(v => '<button class="prod" data-v="'+esc(v.id)+'"><span class="n">'+esc(nomeCli(v))+'</span><span class="q">'+brl(v.total)+'</span><span class="m">'+dBR(v.data)+' · '+esc(FORMA[v.forma]||v.forma)+' · '+esc(v.itens.map(i=>i.nome.split(' - ')[0]).join(', ').slice(0,70))+'</span><span class="p small '+(aberto(v)?'badc':'okc')+'">'+(aberto(v)?'falta '+brl(aberto(v)):'pago')+'</span></button>').join(''),
+   b => b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { const v = S.vendas.find(y=>y.id===x.dataset.v); fecharCb=null; fechar(); folhaVenda(v); }));
+}
+function folhaVenda(v){
+  if (!v) return;
+  abrir('Venda de '+dBR(v.data), '<p><b>'+esc(nomeCli(v))+'</b> · '+esc(FORMA[v.forma]||v.forma)+(v.entregue?'':' · <span class="badc">falta entregar</span>')+'</p>'+
+   v.itens.map(i=>'<div class="parc"><span>'+i.qtd+'x '+esc(i.nome)+'</span><b>'+brl(i.qtd*i.preco)+'</b></div>').join('')+
+   (v.desconto ? '<div class="parc"><span>'+(v.desconto>0?'Desconto':'Acréscimo')+'</span><b>'+brl(Math.abs(v.desconto))+'</b></div>' : '')+
+   '<div class="bigtotal"><span>Total</span><b>'+brl(v.total)+'</b></div><p class="small okc">Lucro: '+brl(lucroVenda(v))+'</p>'+
+   '<h3 style="margin-top:16px">Pagamento</h3>'+v.parcelas.map(p=>'<div class="parc"><span>'+(v.parcelas.length>1?p.n+'ª · ':'')+(p.pago?'recebido em '+dBR(p.pagoEm||p.venc):'vence '+dBR(p.venc))+'</span><b class="'+(p.pago?'okc':'')+'">'+brl(p.valor)+'</b></div>').join('')+
+   '<div style="margin-top:24px"><button class="btn bad full" id="vdX">Apagar esta venda</button><p class="small mut">Os produtos voltam para o estoque.</p></div>',
+   b => { qv(b,'vdX').onclick = async () => { if (await confirmar('Apagar a venda?', 'A venda de '+brl(v.total)+' para '+nomeCli(v)+' sai do app, e os produtos voltam para o estoque.', 'Apagar venda', true)) { desfazerVenda(v); render(); toast('Venda apagada'); } }; });
 }
 function folhaAniv(lista){
   abrir('Aniversários da semana', lista.length ? lista.map(({c,k}) => { const tc = totalCliente(c); const msg = 'Feliz aniversário, '+primeiro(c.nome)+'! Muita saúde e alegria. Um beijo da Cátia, do Cantinho Belli.';
@@ -864,9 +881,10 @@ function folhaVerCliente(id){
   abrir(c.nome, (c.exemplo?'<p><span class="tag ex">cliente de exemplo</span></p>':'')+'<p class="mut">'+esc(fmtTel(c.tel))+(c.aniv?' · aniversário '+esc(c.aniv):'')+(c.obs?'<br>'+esc(c.obs):'')+'</p>'+
    '<div class="tot"><div><span>Já comprou</span><b>'+brl(t.tot)+'</b></div><div><span>Está devendo</span><b class="'+(t.dev?'badc':'')+'">'+brl(t.dev)+'</b></div></div>'+
    '<div class="acts">'+(c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,'Oi, '+primeiro(c.nome)+'! Aqui é a Cátia, do Cantinho Belli.'))+'">'+ic('wa')+'WhatsApp</a>':'')+'<button class="btn sec2" id="vEd">Editar</button></div>'+
-   '<h3 style="margin-top:22px">Compras</h3>'+(vs.length ? vs.map(v => '<div class="card" style="margin-top:10px"><div class="top2" style="display:flex;justify-content:space-between"><b>'+dBR(v.data)+'</b><b>'+brl(v.total)+'</b></div><p class="small" style="margin:4px 0 0">'+esc(v.itens.map(i=>i.qtd+'x '+i.nome.split(' - ')[0]).join(', '))+'</p><p class="small '+(aberto(v)?'badc':'okc')+'" style="margin:4px 0 0">'+(aberto(v)?'Falta receber '+brl(aberto(v)):'Pago')+(v.entregue?'':' · falta entregar')+'</p></div>').join('') : '<p class="mut">Nenhuma compra ainda.</p>')+
+   '<h3 style="margin-top:22px">Compras</h3>'+(vs.length ? vs.map(v => '<div class="card" style="margin-top:10px;cursor:pointer" data-vv="'+esc(v.id)+'"><div class="top2" style="display:flex;justify-content:space-between"><b>'+dBR(v.data)+'</b><b>'+brl(v.total)+'</b></div><p class="small" style="margin:4px 0 0">'+esc(v.itens.map(i=>i.qtd+'x '+i.nome.split(' - ')[0]).join(', '))+'</p><p class="small '+(aberto(v)?'badc':'okc')+'" style="margin:4px 0 0">'+(aberto(v)?'Falta receber '+brl(aberto(v)):'Pago')+(v.entregue?'':' · falta entregar')+'</p></div>').join('') : '<p class="mut">Nenhuma compra ainda.</p>')+
    '<div style="margin-top:24px"><button class="btn bad full" id="vX">Apagar cliente</button></div>',
-   b => { qv(b,'vEd').onclick = () => { fecharCb=null; fechar(); folhaCliente(c, () => { render(); folhaVerCliente(id); }); };
+   b => { b.querySelectorAll('[data-vv]').forEach(x => x.onclick = () => { fecharCb=null; fechar(); folhaVenda(S.vendas.find(y=>y.id===x.dataset.vv)); });
+     qv(b,'vEd').onclick = () => { fecharCb=null; fechar(); folhaCliente(c, () => { render(); folhaVerCliente(id); }); };
      qv(b,'vX').onclick = async () => { if (t.dev) { toast('Ela ainda está devendo. Receba antes de apagar.'); return; } if (await confirmar('Apagar cliente?', c.nome+' sai da lista. As vendas antigas continuam no histórico.', 'Apagar', true)) { vs.forEach(v => v.cliente = c.nome); S.clientes.splice(S.clientes.indexOf(c),1); mudou(); toast('Cliente apagada'); } }; });
 }
 
