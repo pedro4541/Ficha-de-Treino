@@ -166,7 +166,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.9' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.0' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -286,7 +286,7 @@ const TAB = { produtos:'Produtos', clientes:'Clientes', vendas:'Vendas', entrada
 const CHV = Object.fromEntries(Object.entries(TAB).map(([k,v]) => [v,k]));
 function linhaDe(k,o){ if (k!=='vendas') return o; return {...o, cliente: o.cid ? (cliente(o.cid)?.nome || o.cliente || '') : '', produtos: o.itens.map(i=>i.qtd+'x '+i.nome).join('; '), emAberto: r2(aberto(o))}; }
 function mapa(){ const m = {}; for (const k in TAB) for (const o of (S[k]||[])) m[TAB[k]+'|'+o.id] = JSON.stringify(linhaDe(k,o));
-  m['Config|lucroPadrao'] = JSON.stringify({id:'lucroPadrao', valor:S.config.lucroPadrao}); m['Config|notas'] = JSON.stringify({id:'notas', valor:S.config.notas||[]}); return m; }
+  m['Config|lucroPadrao'] = JSON.stringify({id:'lucroPadrao', valor:S.config.lucroPadrao}); m['Config|notas'] = JSON.stringify({id:'notas', valor:S.config.notas||[]}); m['Config|kits'] = JSON.stringify({id:'kits', valor:S.config.kits||{}}); return m; }
 function diff(a,b){ const ops = []; for (const k in b) if (a[k]!==b[k]) ops.push({aba:k.split('|')[0], linha:JSON.parse(b[k])}); for (const k in a) if (!(k in b)) { const i = k.indexOf('|'); ops.push({aba:k.slice(0,i), id:k.slice(i+1), apagar:true}); } return ops; }
 async function api(corpo){ const r = await fetch(CONFIG.gsUrl, {method:'POST', body: JSON.stringify({senha:S.config.pinHash, ...corpo})}); return r.json(); }
 function setSync(st){ syncEstado = st; const el = $('#sync'); if (!el) return; el.textContent = {ok:'salvo na planilha', salvando:'salvando...', off:'sem internet: guardado aqui', local:'ainda sem planilha'}[st] || ''; }
@@ -309,7 +309,7 @@ function aplicarServidor(d){
   const pend = Object.keys(base).length || S.produtos.length || S.vendas.length || S.clientes.length ? diff(base, mapa()) : [];
   const pin = S.config.pinHash;
   S = { produtos: d.produtos||[], clientes: d.clientes||[], vendas: (d.vendas||[]).map(v => ({...v, itens: v.itens||[], parcelas: v.parcelas||[]})), entradas: d.entradas||[], ideias: d.ideias||[],
-        config: { lucroPadrao: d.config?.lucroPadrao ?? 50, notas: d.config?.notas || [], pinHash: pin } };
+        config: { lucroPadrao: d.config?.lucroPadrao ?? 50, notas: d.config?.notas || [], kits: d.config?.kits || {}, pinHash: pin } };
   base = mapa(); store(BKEY, JSON.stringify(base)); ultimoPuxar = Date.now();
   pend.forEach(o => { if (o.aba==='Config') { S.config[o.linha?.id || o.id] = o.apagar ? undefined : o.linha.valor; return; } const k = CHV[o.aba]; if (!k) return; const lista = S[k]; const id = o.apagar ? o.id : o.linha.id; const i = lista.findIndex(x=>x.id===id);
     if (o.apagar) { if (i>=0) lista.splice(i,1); } else { const obj = {...o.linha}; if (k==='vendas') { delete obj.produtos; delete obj.emAberto; } if (i>=0) lista[i] = obj; else lista.push(obj); } });
@@ -451,7 +451,7 @@ function tInicio(m){
   const vs = S.vendas.filter(v => v.data>=a && v.data<=b);
   const tot = vs.reduce((x,v)=>x+v.total,0), luc = vs.reduce((x,v)=>x+lucroVenda(v),0);
   const receber = parcelasAbertas().reduce((x,o)=>x+o.p.valor,0);
-  const compras = S.entradas.filter(e => e.data>=a && e.data<=b).reduce((x,e)=>x+e.qtd*e.custo,0);
+  const compras = S.entradas.filter(e => e.data>=a && e.data<=b && e.origem!=='kit desmontado').reduce((x,e)=>x+e.qtd*e.custo,0);
   const venc = S.produtos.filter(vencendo).length, acab = S.produtos.filter(acabando).length;
   const ent = S.vendas.filter(v=>!v.entregue).length;
   const t = hoje(), lim = addDias(t,7);
@@ -539,7 +539,7 @@ function ligarMsg(root, txt){ root.querySelectorAll('[data-copiar]').forEach(b =
 function tEstoque(m){
   const und = prodQtdTotal(), custo = S.produtos.reduce((a,p)=>a+Math.max(0,p.qtd)*p.custo,0), venda = S.produtos.reduce((a,p)=>a+Math.max(0,p.qtd)*p.preco,0);
   m.innerHTML = '<div class="wrap"><div class="sec"><h2>Estoque</h2><span class="mut small">'+S.produtos.length+' produtos · '+und+' unidades</span></div>'+
-   '<div class="acts"><button class="btn" id="eScan">'+ic('bar')+'Chegou produto</button><button class="btn sec2" id="eNovo">'+ic('plus')+'Novo produto</button></div>'+
+   '<div class="acts"><button class="btn" id="eScan">'+ic('bar')+'Chegou produto</button><button class="btn sec2" id="eNovo">'+ic('plus')+'Novo produto</button><button class="btn line" id="eKit">'+ic('gift')+'Chegou kit para vender separado</button></div>'+
    '<div class="tot"><div><span>Custou</span><b>'+brl(custo)+'</b></div><div><span>Vendendo tudo</span><b>'+brl(venda)+'</b></div><div><span>Lucro possível</span><b class="okc">'+brl(venda-custo)+'</b></div></div>'+
    '<div class="search">'+ic('search',22)+'<input class="in" id="eQ" type="search" placeholder="Buscar pelo nome ou código" value="'+esc(filtroEst.q)+'" autocomplete="off"></div>'+
    '<div class="chips" id="eM">'+['Todas','Natura','Avon','Outra'].map(x=>'<button class="chip" data-m="'+x+'" aria-pressed="'+(filtroEst.marca===x)+'">'+(x==='Outra'?'Outras':x)+'</button>').join('')+'</div>'+
@@ -560,6 +560,7 @@ function tEstoque(m){
   m.querySelectorAll('#eT .chip').forEach(b => b.onclick = () => { filtroEst.tipo = b.dataset.t; m.querySelectorAll('#eT .chip').forEach(x=>x.setAttribute('aria-pressed', x===b)); lista(); });
   m.querySelector('#eScan').onclick = () => folhaScan('entrada');
   m.querySelector('#eNovo').onclick = () => folhaProdutoNovo({});
+  m.querySelector('#eKit').onclick = () => folhaKit(null);
   lista();
 }
 function infoValidade(p){ const mm = mesesAteVencer(p.validade); if (mm===null) return ''; if (mm<0) return '<span class="tag bad">venceu '+esc(p.validade)+'</span>'; if (mm<=6) return '<span class="tag gold">vence '+esc(p.validade)+'</span>'; return 'vence '+esc(p.validade); }
@@ -574,7 +575,7 @@ function folhaProduto(id){
   abrir(p.nome, '<p>'+marcaTag(p.marca)+' <span class="mut">'+esc(p.categoria||'')+'</span></p>'+
    '<div class="tot"><div><span>No estoque</span><b>'+p.qtd+' un.</b></div><div><span>Custo médio</span><b>'+brl(p.custo)+'</b></div><div><span>Você vende por</span><b>'+brl(p.preco)+'</b></div><div><span>Lucro por unidade</span><b class="'+(l>0?'okc':'badc')+'">'+brl(l)+(pct!==null?' <span class="small">('+pct+'%)</span>':'')+'</b></div></div>'+
    (p.custo===0?'<div class="note">Produto ganho (brinde ou meta): todo o valor da venda é lucro.</div>':'')+
-   '<div class="acts"><button class="btn" id="pE">'+ic('plus')+'Chegou mais</button><button class="btn sec2" id="pP">'+ic('calc')+'Calcular preço</button></div>'+
+   '<div class="acts"><button class="btn" id="pE">'+ic('plus')+'Chegou mais</button><button class="btn sec2" id="pP">'+ic('calc')+'Calcular preço</button>'+(p.qtd>0?'<button class="btn line" id="pK">'+ic('gift')+'Desmontar kit</button>':'')+'</div>'+
    '<h3 style="margin-top:22px">Dados do produto</h3>'+
    '<label class="f" for="fN">Nome</label><input class="in" id="fN" value="'+esc(p.nome)+'">'+
    '<div class="g2"><div><label class="f" for="fM">Marca</label><select class="in" id="fM">'+['Natura','Avon','Outra'].map(x=>'<option'+(p.marca===x?' selected':'')+'>'+x+'</option>').join('')+'</select></div>'+
@@ -591,6 +592,7 @@ function folhaProduto(id){
    '<div style="margin-top:24px"><button class="btn bad full" id="pX">Apagar produto</button></div>',
    b => { ligarSteppers(b);
      qv(b,'pE').onclick = () => folhaEntrada(p.id);
+     if (qv(b,'pK')) qv(b,'pK').onclick = () => { fecharCb=null; fechar(); folhaKit(p); };
      qv(b,'pP').onclick = () => { fechar(); precoSel = p.id; go('preco'); };
      qv(b,'pS').onclick = () => { const v = qv(b,'fV').value.trim(); if (v && !/^\d{1,2}\/\d{4}$/.test(v)) { toast('Validade no formato mês/ano, ex.: 05/2029'); return; }
        Object.assign(p,{nome:qv(b,'fN').value.trim()||p.nome, marca:qv(b,'fM').value, categoria:qv(b,'fC').value.trim(), preco:r2(num(qv(b,'fP').value)), custo:r2(num(qv(b,'fK').value)), qtd:parseInt(qv(b,'fQ').value)||0, validade: v ? p2(v.split('/')[0])+'/'+v.split('/')[1] : '', codigo:qv(b,'fCod').value.trim(), ean:digits(qv(b,'fEan').value), revista:r2(num(qv(b,'fR').value))});
@@ -639,6 +641,57 @@ function folhaProdutoNovo(pre){
        const p = {id:uid(),codigo:qv(b,'aC').value.trim(),ean:pre.ean||'',nome,marca,categoria:qv(b,'aCat').value.trim()||'Outros',preco:r2(num(qv(b,'aP').value)),custo,revista:0,validade: v ? p2(v.split('/')[0])+'/'+v.split('/')[1] : '',qtd:q};
        S.produtos.push(p); S.entradas.push({id:uid(),data:hoje(),pid:p.id,nome,qtd:q,custo,brinde,origem:pre.ean?'código de barras':'manual'});
        fechar(); mudou(); toast('Produto guardado'); };
+   });
+}
+/* Kit: divide o que foi pago pelos itens, na proporção do preço de revista */
+function folhaKit(kit){
+  const salvo = kit ? (S.config.kits||{})[kit.id] : null;
+  let itens = (salvo && salvo.length ? salvo : [{nome:'',revista:0,qtd:1},{nome:'',revista:0,qtd:1}]).map(x => ({...x}));
+  const nomes = [...new Set(S.produtos.map(p=>p.nome))].sort((a,b)=>a.localeCompare(b,'pt'));
+  abrir(kit ? 'Desmontar kit' : 'Chegou kit para vender separado', (kit ? '<p><b>'+esc(kit.nome)+'</b><br><span class="mut small">Tem '+kit.qtd+' no estoque · você vende o kit por '+brl(kit.preco)+'</span></p>' : '<p class="mut">Para um kit que chegou e você já quer vender cada peça separada.</p>')+
+   (kit && kit.qtd>1 ? '<label class="f">Quantos kits vai desmontar?</label>'+stepper('kN',1,1) : '')+
+   '<label class="f" for="kP">Quanto você pagou '+(kit?'em cada kit':'no kit')+' (R$)?</label><input class="in" id="kP" inputmode="decimal" value="'+(kit&&kit.custo?fmtN(kit.custo):'')+'">'+
+   '<h3 style="margin-top:18px">O que vem dentro</h3><p class="small mut">Para cada peça: o nome, o preço na revista e quantas vêm no kit.</p><div id="kL"></div>'+
+   '<button class="btn line sm" id="kAdd">'+ic('plus',20)+'Mais uma peça</button>'+
+   '<datalist id="kNomes">'+nomes.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
+   '<div class="note" id="kR" style="margin-top:16px"></div><button class="btn full" id="kOk">'+ic('check')+'Pôr as peças no estoque</button>',
+   b => {
+     const nK = () => kit && qv(b,'kN') ? Math.max(1, Math.min(kit.qtd, parseInt(qv(b,'kN').value)||1)) : 1;
+     const conta = () => { const pago = num(qv(b,'kP').value); const tot = itens.reduce((a,x)=>a+x.revista*x.qtd,0); const f = tot>0 ? pago/tot : 0;
+       itens.forEach(x => x.custo = r2(x.revista*f)); return {pago, tot, f}; };
+     const lista = () => { qv(b,'kL').innerHTML = itens.map((x,i) => { const ex = S.produtos.find(p=>p.nome===x.nome);
+         return '<div class="card" style="padding:12px 14px"><input class="in" list="kNomes" data-n="'+i+'" placeholder="Nome da peça" value="'+esc(x.nome)+'">'+
+          '<p class="small" style="margin:4px 0 0" data-st="'+i+'">'+(ex?'<span class="okc">já no estoque (tem '+ex.qtd+'), soma lá</span>':x.nome?'<span class="goldc">produto novo</span>':'')+'</p>'+
+          '<div class="g2" style="margin-top:6px"><div><label class="f" style="margin-top:4px">Preço na revista</label><input class="in" inputmode="decimal" data-r="'+i+'" value="'+(x.revista?fmtN(x.revista):'')+'"></div><div><label class="f" style="margin-top:4px">Quantas no kit</label><input class="in" inputmode="numeric" data-q="'+i+'" value="'+x.qtd+'"></div></div>'+
+          '<p class="small" style="margin:8px 0 0" data-c="'+i+'"></p>'+(itens.length>1?'<button class="btn line sm" data-x="'+i+'" style="margin-top:6px">Tirar esta peça</button>':'')+'</div>'; }).join('');
+       b.querySelectorAll('[data-n]').forEach(e => e.oninput = () => { const x = itens[e.dataset.n]; x.nome = e.value.trim(); const ex = S.produtos.find(p=>p.nome===x.nome);
+         if (ex && !x.revista) { x.revista = ex.revista || ex.preco; b.querySelector('[data-r="'+e.dataset.n+'"]').value = fmtN(x.revista); }
+         b.querySelector('[data-st="'+e.dataset.n+'"]').innerHTML = ex ? '<span class="okc">já no estoque (tem '+ex.qtd+'), soma lá</span>' : x.nome ? '<span class="goldc">produto novo</span>' : ''; res(); });
+       b.querySelectorAll('[data-r]').forEach(e => e.oninput = () => { itens[e.dataset.r].revista = num(e.value); res(); });
+       b.querySelectorAll('[data-q]').forEach(e => e.oninput = () => { itens[e.dataset.q].qtd = Math.max(1, parseInt(e.value)||1); res(); });
+       b.querySelectorAll('[data-x]').forEach(e => e.onclick = () => { itens.splice(Number(e.dataset.x),1); lista(); });
+       res(); };
+     const res = () => { const {pago, tot, f} = conta(); const n = nK();
+       itens.forEach((x,i) => { const el = b.querySelector('[data-c="'+i+'"]'); if (el) el.innerHTML = x.revista>0 && pago>0 ? 'Custo de cada: <b>'+brl(x.custo)+'</b>' : ''; });
+       if (!(pago>0) || !(tot>0)) { qv(b,'kR').innerHTML = 'Ponha quanto pagou e o preço de revista das peças para ver o custo de cada uma.'; return; }
+       const sep = itens.reduce((a,x)=>{ const ex = S.produtos.find(p=>p.nome===x.nome); return a + (ex?.preco || x.revista)*x.qtd; },0);
+       let h = 'As peças somam <b>'+brl(tot)+'</b> na revista, e você pagou <b>'+brl(pago)+'</b>, ou seja, cada peça sai por <b>'+Math.round(f*100)+'%</b> do preço da revista.';
+       h += '<br>Vendendo separado'+(itens.some(x=>!S.produtos.find(p=>p.nome===x.nome))?' pelo preço da revista':'')+', o lucro é <b class="okc">'+brl((sep-pago)*n)+'</b>'+(kit?'. Vendendo o kit inteiro, é <b>'+brl((kit.preco-pago)*n)+'</b>.':'.');
+       qv(b,'kR').innerHTML = h; };
+     ligarSteppers(b, res); qv(b,'kP').oninput = res;
+     qv(b,'kAdd').onclick = () => { itens.push({nome:'',revista:0,qtd:1}); lista(); };
+     lista();
+     qv(b,'kOk').onclick = () => { const {pago, tot} = conta(); const n = nK(); const ok = itens.filter(x => x.nome && x.revista>0);
+       if (!(pago>0)) { toast('Ponha quanto pagou no kit'); return; } if (!ok.length || ok.length!==itens.length) { toast('Complete o nome e o preço de revista de cada peça'); return; }
+       const antesP = JSON.parse(JSON.stringify(S.produtos)), antesE = S.entradas.length, antesK = JSON.stringify(S.config.kits||{});
+       const origem = kit ? 'kit desmontado' : 'kit';
+       ok.forEach(x => { const q = x.qtd*n; let p = S.produtos.find(y=>y.nome===x.nome);
+         if (p) { const tq = Math.max(0,p.qtd)+q; p.custo = tq ? r2((Math.max(0,p.qtd)*p.custo + q*x.custo)/tq) : x.custo; p.qtd += q; if (!p.revista) p.revista = x.revista; }
+         else { p = {id:uid(), codigo:'', ean:'', nome:x.nome, marca: kit?.marca || 'Natura', categoria: kit?.categoria || 'Outros', preco:x.revista, custo:x.custo, revista:x.revista, validade: kit?.validade || '', qtd:q}; S.produtos.push(p); }
+         S.entradas.push({id:uid(), data:hoje(), pid:p.id, nome:p.nome, qtd:q, custo:x.custo, brinde:false, origem}); });
+       if (kit) { kit.qtd -= n; S.config.kits = {...(S.config.kits||{}), [kit.id]: itens.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd}))}; }
+       fecharCb=null; fechar(); mudou();
+       toast(ok.reduce((a,x)=>a+x.qtd*n,0)+' peças no estoque', () => { S.produtos = antesP; S.entradas.splice(antesE); S.config.kits = JSON.parse(antesK); mudou(); }); };
    });
 }
 const arred = v => { if (v<=0) return 0; const f = Math.floor(v), a = f - 0.1, b = f + 0.9; return r2(a > 0 && v - a < b - v ? a : b); };
