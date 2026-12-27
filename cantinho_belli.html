@@ -166,10 +166,11 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.6' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.7' };
 const SEED = [];
 /* Novidades: a mais nova primeiro. Escrever para a Cátia, em palavras simples. */
 const NOVIDADES = [
+  {v:'v2.7', d:'27/12/2026', itens:['Agora você escolhe a cor do fundo do app em Mais → Cor do fundo: Claro, Escuro ou Igual ao celular.']},
   {v:'v2.6', d:'27/12/2026', itens:['Nova tela de Dúvidas, em Mais: perguntas comuns com o passo a passo, como fazer uma venda, desmontar um kit ou usar o código de barras.']},
   {v:'v2.5', d:'27/12/2026', itens:['Esta tela de Novidades: sempre que o app mudar, você vê aqui o que tem de novo.']},
   {v:'v2.4', d:'27/12/2026', itens:['Cada produto mostra as unidades Disponíveis, Vendidas e Excluídas, como no app antigo.','Nada some mais: o que sai do estoque vai para Excluídas, e dá para voltar ao estoque.','Quando você diminui a quantidade de um produto, a diferença fica guardada em Excluídas.']},
@@ -242,6 +243,9 @@ const KEY = CONFIG.previa ? 'cb_previa_v1' : 'cb_dados_v1';
 let S;
 const vazio = () => ({ produtos: [], entradas: [], clientes: [], vendas: [], ideias: [], config: { lucroPadrao: 50, notas: [] } });
 function store(k,v){ try{ if (v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
+const TEMAS = {auto:'Igual ao celular', light:'Claro', dark:'Escuro'};
+function aplicarTema(){ const t = store('cb_tema'); if (t==='light'||t==='dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+aplicarTema();
 function salvar(){ store(KEY, JSON.stringify(S)); agendarSync(); }
 
 function exemplos(){
@@ -1061,6 +1065,7 @@ function tMais(m){
    '<a href="#novidades"><span class="ic">'+ic('flor',32)+'</span><span>Novidades<br><small>o que mudou na '+esc(CONFIG.versao)+'</small></span></a>'+
    '<a href="#ideias"><span class="ic">'+ic('idea',32)+'</span><span>Ideias para o app<br><small>'+(S.ideias.length?S.ideias.length+' '+plural(S.ideias.length,'ideia','ideias'):'conte o que melhorar')+'</small></span></a>'+
    '<button id="mL"><span class="ic">'+ic('tag',32)+'</span><span>Lucro padrão<br><small>'+S.config.lucroPadrao+'% para produto novo</small></span></button>'+
+   '<button id="mT"><span class="ic">'+ic('flor',32)+'</span><span>Cor do fundo<br><small>'+esc(TEMAS[store('cb_tema')]||TEMAS.auto)+'</small></span></button>'+
    '<button id="mS"><span class="ic">'+ic('lock',32)+'</span><span>Trocar senha<br><small>6 números</small></span></button></div>'+
    '<button class="btn line full" style="margin-top:16px" id="mB">'+ic('lock',22)+'Fechar o app (pede a senha)</button>'+
    (CONFIG.previa ? '<div class="card" style="margin-top:20px"><h3>Só nesta prévia</h3><p class="small mut">As vendas, clientes e compras de exemplo ajudam a ver como cada tela fica. No app de verdade, as clientes começam do zero.</p><div class="acts"><button class="btn sec2" id="mEx">Apagar os exemplos</button><button class="btn line" id="mR">Recomeçar a prévia</button></div></div>' : '')+
@@ -1068,6 +1073,9 @@ function tMais(m){
   m.querySelector('#mL').onclick = () => abrir('Lucro padrão', '<p>Quando um produto novo chega, o app sugere o preço de venda com este lucro sobre o custo.</p><label class="f" for="lP">Lucro (%)</label><input class="in" id="lP" inputmode="numeric" value="'+S.config.lucroPadrao+'"><p class="mut small" id="lX"></p><button class="btn full" id="lOk">Guardar</button>',
    b => { const ex = () => { const v = num(qv(b,'lP').value); qv(b,'lX').textContent = 'Exemplo: custou R$ 20,00, sugere '+brl(arred(20*(1+v/100)))+'.'; }; qv(b,'lP').oninput = ex; ex(); qv(b,'lOk').onclick = () => { S.config.lucroPadrao = Math.max(0, Math.round(num(qv(b,'lP').value))); precoPct = null; fechar(); mudou(); toast('Lucro padrão: '+S.config.lucroPadrao+'%'); }; });
   m.querySelector('#mS').onclick = () => telaSenha('trocar');
+  m.querySelector('#mT').onclick = () => { const atual = TEMAS[store('cb_tema')] ? store('cb_tema') : 'auto';
+    abrir('Cor do fundo', '<p class="mut">Escolha como o app aparece. Só muda o app, não o resto do celular.</p><div class="pay" style="margin-top:12px">'+Object.entries(TEMAS).map(([k,l])=>'<button data-tema="'+k+'" aria-pressed="'+(atual===k)+'">'+l+'</button>').join('')+'</div>',
+     b => b.querySelectorAll('[data-tema]').forEach(x => x.onclick = () => { store('cb_tema', x.dataset.tema); aplicarTema(); fechar(); toast('Cor do fundo: '+TEMAS[x.dataset.tema]); render(); })); };
   m.querySelector('#mB').onclick = bloquear;
   if (CONFIG.previa) {
     m.querySelector('#mEx').onclick = async () => { if (await confirmar('Apagar os exemplos?', 'Saem as vendas, clientes e compras de exemplo. O estoque fica como está.', 'Apagar exemplos', true)) { S.vendas = S.vendas.filter(v=>!v.exemplo); S.clientes = S.clientes.filter(c=>!c.exemplo); S.entradas = S.entradas.filter(e=>!e.exemplo); mudou(); toast('Exemplos apagados'); } };
@@ -1119,6 +1127,7 @@ const DUVIDAS = [
   ['Como subo uma planilha de produtos?', ['Toque em Mais e depois em Planilhas e nota.','Toque em Escolher planilha. Ela precisa ter as mesmas colunas do app antigo (toque em Baixar modelo para ver).','Confira a lista e toque em Somar ao estoque.']],
   ['Como baixo tudo numa planilha?', ['Toque em Mais, depois em Planilhas e nota, e em Baixar tudo em planilha.']],
   ['Como troco a senha?', ['Toque em Mais e depois em Trocar senha.']],
+  ['Como deixo o fundo do app escuro ou claro?', ['Toque em Mais e depois em Cor do fundo.','Escolha Claro, Escuro ou Igual ao celular. Só muda o app.']],
   ['Meus dados estão guardados?', ['Sim. Tudo vai para a planilha Cantinho Belli, na sua conta do Google.','Quando aparece "salvo na planilha" no alto, está tudo guardado. Sem internet, o app guarda no celular e manda quando a internet voltar.']],
   ['Tenho uma ideia para o app.', ['Toque em Mais e depois em Ideias para o app.','Escreva e toque em Guardar ideia. O Pedro recebe na planilha.']]
  ]]
