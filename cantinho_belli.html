@@ -162,7 +162,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.1' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.2' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -611,15 +611,24 @@ function folhaScan(modo, aoAchar){
   abrir(modo==='venda' ? 'Ler código do produto' : 'Chegou produto',
    '<p class="mut">Aponte a câmera para o código de barras da caixa.</p><video id="cam" playsinline muted></video><p id="camMsg" class="small mut"></p>'+
    '<label class="f" for="cDig">Ou digite os números do código</label><div class="acts"><input class="in" id="cDig" inputmode="numeric" style="flex:1 1 180px"><button class="btn" id="cOk">Procurar</button></div>'+
-   (modo==='entrada'?'<p class="mut small" style="margin-top:16px">Sem código de barras? <button class="btn line sm" id="cLista">Escolher na lista</button></p>':''),
+   (modo==='entrada'?'<p class="mut small" style="margin-top:16px">Sem código de barras? <button class="btn line sm" id="cLista">Escolher na lista</button></p>':'<div id="cAdd" style="margin-top:12px"></div><button class="btn full" style="margin-top:12px" id="cPronto">'+ic('check')+'Pronto</button>'),
    b => {
-     const achou = cod => { cod = digits(cod) || String(cod).trim(); if (!cod) return; pararCamera(); navigator.vibrate?.(80);
+     let ult = '', ultT = 0; const lidos = [];
+     const achou = cod => { cod = digits(cod) || String(cod).trim(); if (!cod) return true;
+       if (cod===ult && Date.now()-ultT < 2500) return true; ult = cod; ultT = Date.now();
        const p = S.produtos.find(x => x.ean===cod) || S.produtos.find(x => x.codigo && x.codigo.replace(/^0+/,'')===cod.replace(/^0+/,''));
-       if (modo==='venda'){ fecharCb=null; fechar(); aoAchar(p, cod); return; }
+       navigator.vibrate?.(80);
+       if (modo==='venda'){
+         if (p) { if (aoAchar(p)) lidos.push(p.nome); const box = qv(b,'cAdd'); if (box) box.innerHTML = '<div class="note okc"><b>✓ '+esc(p.nome)+'</b><br>Pode ler o próximo, ou tocar em Pronto.</div>'+(lidos.length>1?'<p class="small mut">Lidos agora: '+lidos.length+'</p>':''); if (qv(b,'cDig')) qv(b,'cDig').value=''; return true; }
+         pararCamera(); fecharCb=null; fechar();
+         folhaEscolher('Esse código é de qual produto?', px => { px.ean = cod; salvar(); aoAchar(px); toast('Código guardado. Da próxima vez o app acha sozinho.'); }, true, 'O código '+cod+' ainda não está ligado a nenhum produto. Escolha o produto uma vez e o app guarda.');
+         return false; }
+       pararCamera();
        if (p) { fecharCb=null; fechar(); folhaEntrada(p.id, cod); } else { fecharCb=null; fechar(); folhaCodigoNovo(cod); } };
      qv(b,'cOk').onclick = () => achou(qv(b,'cDig').value);
      qv(b,'cDig').onkeydown = e => { if (e.key==='Enter') achou(qv(b,'cDig').value); };
      if (qv(b,'cLista')) qv(b,'cLista').onclick = () => { fecharCb=null; pararCamera(); fechar(); folhaEscolher('Qual produto chegou?', p => folhaEntrada(p.id), true); };
+     if (qv(b,'cPronto')) qv(b,'cPronto').onclick = () => { pararCamera(); fechar(); };
      iniciarCamera(qv(b,'cam'), qv(b,'camMsg'), achou);
    }, pararCamera);
 }
@@ -631,11 +640,11 @@ async function iniciarCamera(video, msg, cb){
     video.srcObject = stream; try { await video.play(); } catch(e){}
     let det; try { det = new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']}); } catch(e){ det = new BarcodeDetector(); }
     let vivo = true; camParar = () => { vivo = false; stream.getTracks().forEach(t=>t.stop()); };
-    const loop = async () => { if (!vivo) return; try { const r = await det.detect(video); if (r.length) { cb(r[0].rawValue); return; } } catch(e){} setTimeout(loop, 250); }; loop();
+    const loop = async () => { if (!vivo) return; try { const r = await det.detect(video); if (r.length) { if (cb(r[0].rawValue)) setTimeout(loop, 1200); return; } } catch(e){} setTimeout(loop, 250); }; loop();
   } else {
     try { await carregarScript('https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js'); } catch(e){ return falhou(); }
     try { const rd = new ZXing.BrowserMultiFormatReader(); camParar = () => rd.reset();
-      await rd.decodeFromConstraints({video:{facingMode:'environment'}}, video, (res) => { if (res) cb(res.getText()); });
+      await rd.decodeFromConstraints({video:{facingMode:'environment'}}, video, (res) => { if (res && camParar) { if (!cb(res.getText())) pararCamera(); } });
     } catch(e){ falhou(); }
   }
 }
@@ -645,8 +654,8 @@ function folhaCodigoNovo(cod){
    b => { qv(b,'kJa').onclick = () => { fecharCb=null; fechar(); folhaEscolher('Qual é o produto?', p => { p.ean = cod; salvar(); folhaEntrada(p.id, cod); }, true); };
      qv(b,'kNovo').onclick = () => { fecharCb=null; fechar(); folhaProdutoNovo({ean:cod}); }; });
 }
-function folhaEscolher(titulo, cb, todos){
-  abrir(titulo, '<div class="search">'+ic('search',22)+'<input class="in" id="sQ" type="search" placeholder="Buscar pelo nome" autocomplete="off"></div><div id="sL" style="margin-top:12px"></div>',
+function folhaEscolher(titulo, cb, todos, aviso){
+  abrir(titulo, (aviso?'<div class="note">'+esc(aviso)+'</div>':'')+'<div class="search">'+ic('search',22)+'<input class="in" id="sQ" type="search" placeholder="Buscar pelo nome" autocomplete="off"></div><div id="sL" style="margin-top:12px"></div>',
    b => { const l = () => { const q = norm(qv(b,'sQ').value); const ps = S.produtos.filter(p => (todos||p.qtd>0) && (!q || norm(p.nome+' '+p.codigo).includes(q))).sort((a,c)=>a.nome.localeCompare(c.nome,'pt')).slice(0,60);
        qv(b,'sL').innerHTML = ps.map(cardProd).join('') || '<div class="empty">Nada encontrado.</div>'; b.querySelectorAll('#sL .prod').forEach(x => x.onclick = () => { const p = S.produtos.find(y=>y.id===x.dataset.id); fecharCb=null; fechar(); cb(p); }); };
      qv(b,'sQ').oninput = l; l(); });
@@ -694,8 +703,10 @@ function tPreco(m){
 
 /* ===== Vender ===== */
 let V = null;
-const novaVenda = () => ({ itens:[], cid:null, forma:'', modo:'vista', recebeu:true, quando:addDias(hoje(),15), n:2, intervalo:'15', primeira:hoje(), primeiraPaga:false, entregue:true, desconto:0 });
-function calcParcelas(){ const total = r2(V.itens.reduce((a,i)=>a+i.qtd*i.preco,0) - V.desconto);
+const novaVenda = () => ({ itens:[], cid:null, forma:'', modo:'vista', recebeu:true, quando:addDias(hoje(),15), n:2, intervalo:'15', primeira:hoje(), primeiraPaga:false, entregue:true, final:null });
+const subV = () => r2(V.itens.reduce((a,i)=>a+i.qtd*i.preco,0));
+const totalV = () => V.final===null || V.final===undefined ? subV() : r2(V.final);
+function calcParcelas(){ const total = totalV();
   if (V.modo==='vista') { const pago = V.forma!=='fiado' && V.recebeu; return [{n:1,valor:total,venc: pago?hoje():V.quando, pago, pagoEm: pago?hoje():'', forma: pago?V.forma:''}]; }
   const n = Math.max(2,V.n), base = Math.floor(total/n*100)/100; const out=[];
   for (let i=0;i<n;i++){ const venc = V.intervalo==='15' ? addDias(V.primeira,15*i) : addMeses(V.primeira,i); const valor = i===n-1 ? r2(total-base*(n-1)) : base; const pago = i===0 && V.primeiraPaga; out.push({n:i+1,valor,venc,pago,pagoEm:pago?hoje():'',forma:pago?(V.forma==='fiado'?'dinheiro':V.forma):''}); }
@@ -710,19 +721,22 @@ function tVender(m){
    '<div id="vT"></div></div>';
   const q = m.querySelector('#vQ');
   const busca = () => { const t = norm(q.value); const box = m.querySelector('#vR'); if (!t) { box.innerHTML=''; return; }
-    const ps = S.produtos.filter(p => norm(p.nome+' '+p.codigo+' '+p.ean).includes(t)).sort((a,b)=>(b.qtd>0)-(a.qtd>0) || a.nome.localeCompare(b.nome,'pt')).slice(0,8);
-    box.innerHTML = '<div style="margin-top:10px">'+(ps.map(p => '<button class="prod" data-id="'+esc(p.id)+'"'+(p.qtd<=0?' disabled style="opacity:.5"':'')+'><span class="n">'+esc(p.nome)+'</span><span class="q">'+brl(p.preco)+'</span><span class="m">'+marcaTag(p.marca)+(p.qtd>0?'tem '+p.qtd:'sem estoque')+'</span><span class="p okc">+ adicionar</span></button>').join('') || '<p class="mut">Nada encontrado.</p>')+'</div>';
-    box.querySelectorAll('.prod').forEach(b => b.onclick = () => { add(S.produtos.find(p=>p.id===b.dataset.id)); q.value=''; busca(); }); };
-  const add = p => { if (!p) return; const it = V.itens.find(i=>i.pid===p.id); const ja = it ? it.qtd : 0; if (ja+1 > p.qtd) { toast('Só tem '+p.qtd+' no estoque'); return; } if (it) it.qtd++; else V.itens.push({pid:p.id,nome:p.nome,qtd:1,preco:p.preco,custo:p.custo}); carrinho(); };
+    const ps = S.produtos.filter(p => norm(p.nome+' '+p.codigo+' '+p.ean).includes(t)).sort((a,b)=>(b.qtd>0)-(a.qtd>0) || a.nome.localeCompare(b.nome,'pt')).slice(0,12);
+    const naVenda = id => V.itens.find(i=>i.pid===id)?.qtd || 0;
+    box.innerHTML = '<div style="margin-top:10px">'+(ps.length?'<p class="small mut" style="margin:0 0 8px">Toque em cada produto para pôr na venda. Pode pôr vários.</p>':'')+(ps.map(p => '<button class="prod" data-id="'+esc(p.id)+'"'+(p.qtd<=0?' disabled style="opacity:.5"':'')+'><span class="n">'+esc(p.nome)+'</span><span class="q">'+brl(p.preco)+'</span><span class="m">'+marcaTag(p.marca)+(p.qtd>0?'tem '+p.qtd:'sem estoque')+'</span><span class="p '+(naVenda(p.id)?'goldc':'okc')+'">'+(naVenda(p.id)?'✓ '+naVenda(p.id)+' na venda':'+ adicionar')+'</span></button>').join('') || '<p class="mut">Nada encontrado.</p>')+(ps.length?'<button class="btn line sm" id="vFim" style="margin-top:4px">Fechar a busca</button>':'')+'</div>';
+    box.querySelectorAll('.prod').forEach(b => b.onclick = () => { if (add(S.produtos.find(p=>p.id===b.dataset.id))) toast('Na venda: '+b.querySelector('.n').textContent.slice(0,40)); busca(); });
+    const vf = box.querySelector('#vFim'); if (vf) vf.onclick = () => { q.value=''; busca(); }; };
+  const add = p => { if (!p) return; const it = V.itens.find(i=>i.pid===p.id); const ja = it ? it.qtd : 0; if (ja+1 > p.qtd) { toast('Só tem '+p.qtd+' no estoque'); return; } if (it) it.qtd++; else V.itens.push({pid:p.id,nome:p.nome,qtd:1,preco:p.preco,custo:p.custo}); V.final = null; carrinho(); return true; };
   const carrinho = () => { const box = m.querySelector('#vC');
     box.innerHTML = V.itens.length ? '<div style="margin-top:8px">'+V.itens.map((i,k) => '<div class="cart"><div><b>'+esc(i.nome)+'</b><br><button class="btn line sm" data-pr="'+k+'" style="margin-top:6px">'+brl(i.preco)+' cada</button></div><div style="text-align:right">'+stepper('vq'+k,i.qtd,0)+'</div></div>').join('')+
-      '<div class="g2" style="margin-top:10px;align-items:end"><div><label class="f" for="vD">Desconto (R$)</label><input class="in" id="vD" inputmode="decimal" value="'+(V.desconto?fmtN(V.desconto):'')+'" placeholder="0,00"></div><div class="bigtotal" style="flex-direction:column;align-items:flex-end"><span class="small mut">Total</span><b id="vTot"></b></div></div></div>' : '<p class="mut" style="margin-top:12px">Busque ou leia o código dos produtos.</p>';
-    ligarSteppers(box, () => { V.itens.forEach((i,k) => { const p = S.produtos.find(x=>x.id===i.pid); let v = parseInt(box.querySelector('#vq'+k).value)||0; if (p && v>p.qtd){ v = p.qtd; box.querySelector('#vq'+k).value = v; toast('Só tem '+p.qtd+' no estoque'); } i.qtd = v; }); const antes = V.itens.length; V.itens = V.itens.filter(i=>i.qtd>0); if (V.itens.length!==antes) carrinho(); else { totais(); pagamento(); } });
-    box.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { const i = V.itens[Number(b.dataset.pr)]; abrir('Preço nesta venda', '<p><b>'+esc(i.nome)+'</b></p><label class="f" for="xP">Preço de cada (R$)</label><input class="in" id="xP" inputmode="decimal" value="'+fmtN(i.preco)+'"><p class="mut small">Só muda nesta venda. O preço do estoque continua o mesmo.</p><button class="btn full" id="xOk">Pronto</button>', bb => { qv(bb,'xP').focus(); qv(bb,'xOk').onclick = () => { i.preco = r2(num(qv(bb,'xP').value)); fechar(); carrinho(); }; }); });
-    const d = box.querySelector('#vD'); if (d) d.oninput = () => { V.desconto = r2(num(d.value)); totais(); pagamento(); };
+      '<div class="parc" style="margin-top:8px"><span>Soma dos produtos</span><b>'+brl(subV())+'</b></div>'+
+      '<div class="g2" style="margin-top:6px;align-items:end"><div><label class="f" for="vD">Valor final cobrado (R$)</label><input class="in" id="vD" inputmode="decimal" value="'+(V.final!==null&&V.final!==undefined?fmtN(V.final):'')+'" placeholder="'+fmtN(subV())+'"></div><div class="bigtotal" style="flex-direction:column;align-items:flex-end"><span class="small mut">Total</span><b id="vTot"></b></div></div><p class="small" id="vDx" style="margin:6px 0 0"></p></div>' : '<p class="mut" style="margin-top:12px">Busque ou leia o código dos produtos. Dá para pôr vários na mesma venda.</p>';
+    ligarSteppers(box, () => { V.itens.forEach((i,k) => { const p = S.produtos.find(x=>x.id===i.pid); let v = parseInt(box.querySelector('#vq'+k).value)||0; if (p && v>p.qtd){ v = p.qtd; box.querySelector('#vq'+k).value = v; toast('Só tem '+p.qtd+' no estoque'); } if (i.qtd !== v) V.final = null; i.qtd = v; }); const antes = V.itens.length; V.itens = V.itens.filter(i=>i.qtd>0); const f = document.activeElement?.id; carrinho(); if (f && box.querySelector('#'+f)) box.querySelector('#'+f).focus(); });
+    box.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { const i = V.itens[Number(b.dataset.pr)]; abrir('Preço nesta venda', '<p><b>'+esc(i.nome)+'</b></p><label class="f" for="xP">Preço de cada (R$)</label><input class="in" id="xP" inputmode="decimal" value="'+fmtN(i.preco)+'"><p class="mut small">Só muda nesta venda. O preço do estoque continua o mesmo.</p><button class="btn full" id="xOk">Pronto</button>', bb => { qv(bb,'xP').focus(); qv(bb,'xOk').onclick = () => { i.preco = r2(num(qv(bb,'xP').value)); V.final = null; fechar(); carrinho(); }; }); });
+    const d = box.querySelector('#vD'); if (d) d.oninput = () => { V.final = d.value.trim() ? r2(num(d.value)) : null; totais(); pagamento(); };
     totais(); pagamento(); };
   const subtotal = () => r2(V.itens.reduce((a,i)=>a+i.qtd*i.preco,0));
-  const totais = () => { const t = r2(subtotal()-V.desconto); const el = m.querySelector('#vTot'); if (el) el.textContent = brl(t); fim(); };
+  const totais = () => { const t = totalV(), d = r2(subV()-t); const el = m.querySelector('#vTot'); if (el) el.textContent = brl(t); const x = m.querySelector('#vDx'); if (x) x.innerHTML = d>0 ? '<span class="okc">Desconto de <b>'+brl(d)+'</b></span>' : d<0 ? '<span class="goldc">Acréscimo de <b>'+brl(-d)+'</b></span>' : ''; fim(); };
   const clientes = () => { const box = m.querySelector('#vCli'); const c = V.cid ? cliente(V.cid) : null;
     if (c) { box.innerHTML = '<div class="cart"><div><b>'+esc(c.nome)+'</b><br><span class="mut small">'+esc(fmtTel(c.tel))+'</span></div><button class="btn line sm" id="vTroca">Trocar</button></div>'; box.querySelector('#vTroca').onclick = () => { V.cid = null; clientes(); fim(); }; return; }
     const rec = [...S.clientes].sort((a,b) => { const ua = S.vendas.filter(v=>v.cid===a.id).map(v=>v.data).sort().pop()||'', ub = S.vendas.filter(v=>v.cid===b.id).map(v=>v.data).sort().pop()||''; return ua<ub?1:-1; }).slice(0,4);
@@ -752,17 +766,17 @@ function tVender(m){
       box.querySelector('#vPp').onchange = e => { V.primeiraPaga = e.target.checked; lp(); };
       const lp = () => { const ps = calcParcelas(); box.querySelector('#vLp').innerHTML = ps.map(p => '<div class="parc"><span>'+p.n+'ª · '+dBR(p.venc)+' ('+SEM[pd(p.venc).getDay()]+')</span><b>'+brl(p.valor)+(p.pago?' <span class="okc small">paga</span>':'')+'</b></div>').join(''); fim(); }; lp(); }
     fim(); };
-  const fim = () => { const box = m.querySelector('#vT'); if (!box) return; const t = r2(subtotal()-V.desconto); const ps = V.forma ? calcParcelas() : []; const deve = ps.some(p=>!p.pago);
-    let falta = !V.itens.length ? 'Escolha pelo menos um produto.' : !V.forma ? 'Escolha como ela vai pagar.' : (deve && !V.cid) ? 'Para fiado ou pagamento depois, escolha a cliente, assim você sabe quem cobrar.' : t<0 ? 'O desconto ficou maior que o total.' : '';
+  const fim = () => { const box = m.querySelector('#vT'); if (!box) return; const t = totalV(); const ps = V.forma ? calcParcelas() : []; const deve = ps.some(p=>!p.pago);
+    let falta = !V.itens.length ? 'Escolha pelo menos um produto.' : !V.forma ? 'Escolha como ela vai pagar.' : (deve && !V.cid) ? 'Para fiado ou pagamento depois, escolha a cliente, assim você sabe quem cobrar.' : t<=0 ? 'Confira o valor final cobrado.' : '';
     box.innerHTML = (falta?'<p class="note">'+falta+'</p>':'')+'<button class="btn full" id="vOk" style="min-height:64px;font-size:21px"'+(falta?' disabled':'')+'>'+ic('check',28)+'Registrar venda de '+brl(t)+'</button>';
     box.querySelector('#vOk').onclick = registrar; };
   const registrar = () => { const ps = calcParcelas(); const sub = subtotal(); const c = V.cid ? cliente(V.cid) : null;
-    const venda = {id:uid(), data:hoje(), cid:V.cid, cliente:c?c.nome:'', itens:V.itens.map(i=>({...i})), subtotal:sub, desconto:V.desconto, total:r2(sub-V.desconto), forma:V.forma, parcelas:ps, entregue:V.entregue, entregueEm:V.entregue?hoje():''};
+    const venda = {id:uid(), data:hoje(), cid:V.cid, cliente:c?c.nome:'', itens:V.itens.map(i=>({...i})), subtotal:sub, desconto:r2(sub-totalV()), total:totalV(), forma:V.forma, parcelas:ps, entregue:V.entregue, entregueEm:V.entregue?hoje():''};
     venda.itens.forEach(i => { const p = S.produtos.find(x=>x.id===i.pid); if (p) p.qtd -= i.qtd; });
     S.vendas.push(venda); salvar(); V = null; vendaFeita(venda); };
   m.querySelector('#vLimpa').onclick = () => { V = novaVenda(); render(); };
   q.oninput = busca;
-  m.querySelector('#vCam').onclick = () => folhaScan('venda', (p,cod) => { if (p) { add(p); toast('Adicionado: '+p.nome); } else toast('O código '+cod+' não está no estoque. Busque pelo nome.'); });
+  m.querySelector('#vCam').onclick = () => folhaScan('venda', p => add(p));
   m.querySelectorAll('#vF button').forEach(b => b.onclick = () => { V.forma = b.dataset.f; if (V.forma==='fiado' && V.modo==='vista') V.quando = addDias(hoje(),15); m.querySelectorAll('#vF button').forEach(x=>x.setAttribute('aria-pressed',x===b)); pagamento(); });
   m.querySelectorAll('#vE button').forEach(b => b.onclick = () => { V.entregue = b.dataset.e==='1'; m.querySelectorAll('#vE button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
   carrinho(); clientes();
