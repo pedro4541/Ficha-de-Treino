@@ -166,7 +166,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.6' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.7' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -426,7 +426,7 @@ let per = 'mes';
 function montar(){
   $('#app').innerHTML = (CONFIG.previa ? '<div class="previa">Prévia para vocês aprovarem. Nada é salvo em planilha.</div>' : '')+
    (!CONFIG.previa && !CONFIG.gsUrl ? '<div class="previa">Ainda não está ligado à planilha: tudo fica só neste aparelho.</div>' : '')+
-   '<header class="top"><div class="wrap"><div class="logo">'+ic('flor',30)+'Cantinho Belli</div><span id="sync" class="small" style="opacity:.85;text-align:right"></span></div></header><main id="main"></main>'+
+   '<header class="top"><div class="wrap"><div class="logo">'+ic('flor',30)+'Cantinho Belli<span style="font:600 13px Nunito,system-ui,sans-serif;opacity:.65;align-self:flex-end;margin-bottom:3px">'+CONFIG.versao+'</span></div><span id="sync" class="small" style="opacity:.85;text-align:right"></span></div></header><main id="main"></main>'+
    '<nav class="bar" aria-label="Menu principal">'+
    [['inicio','home','Início'],['estoque','box','Estoque'],['vender','plus','Vender'],['receber','money','A receber'],['mais','menu','Mais']].map(([r,i,l]) => '<a href="#'+r+'" data-r="'+r+'" class="'+(r==='vender'?'sell':'')+'">'+(r==='vender'?'<span class="o">'+ic(i,28)+'</span>':ic(i))+l+'</a>').join('')+'</nav>';
   go(location.hash.slice(1) || 'inicio', true);
