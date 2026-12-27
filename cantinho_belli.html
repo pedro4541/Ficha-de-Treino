@@ -166,7 +166,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.1' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.3' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -451,7 +451,7 @@ function tInicio(m){
   const vs = S.vendas.filter(v => v.data>=a && v.data<=b);
   const tot = vs.reduce((x,v)=>x+v.total,0), luc = vs.reduce((x,v)=>x+lucroVenda(v),0);
   const receber = parcelasAbertas().reduce((x,o)=>x+o.p.valor,0);
-  const compras = S.entradas.filter(e => e.data>=a && e.data<=b && e.origem!=='kit desmontado').reduce((x,e)=>x+e.qtd*e.custo,0);
+  const compras = S.entradas.filter(e => e.data>=a && e.data<=b && ehCompra(e)).reduce((x,e)=>x+e.qtd*e.custo,0);
   const venc = S.produtos.filter(vencendo).length, acab = S.produtos.filter(acabando).length;
   const ent = S.vendas.filter(v=>!v.entregue).length;
   const t = hoje(), lim = addDias(t,7);
@@ -535,11 +535,38 @@ function botoesMsg(tel, txt, rotulo){ const pode = !!navigator.share;
    '<button class="btn sec2" data-copiar="1">Copiar</button>'+(pode?'<button class="btn line" data-share="1">Compartilhar</button>':'')+'</div>'; }
 function ligarMsg(root, txt){ root.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiar(txt)); root.querySelectorAll('[data-share]').forEach(b => b.onclick = () => navigator.share({text:txt}).catch(()=>{})); }
 
+/* Entradas no estoque (para desfazer algo que entrou errado) */
+const ehCompra = e => e.origem!=='kit desmontado' && !/não é compra/.test(e.origem||'');
+const ORIG = o => ({'manual':'à mão','código de barras':'pelo código de barras','planilha':'pela planilha','planilha (não é compra)':'pela planilha','nota fiscal':'pela nota fiscal','nota fiscal (não é compra)':'pela nota fiscal','kit':'kit separado','kit desmontado':'kit desmontado'}[o] || o);
+function desfazerEntrada(e){ const p = S.produtos.find(x=>x.id===e.pid); const i = S.entradas.indexOf(e); if (i>=0) S.entradas.splice(i,1);
+  if (!p) return;
+  const q = Math.min(e.qtd, Math.max(0,p.qtd)); const resto = p.qtd - q;
+  if (resto>0) p.custo = Math.max(0, r2((p.qtd*p.custo - q*e.custo)/resto));
+  p.qtd = resto;
+  const usado = S.vendas.some(v=>v.itens.some(it=>it.pid===p.id)) || S.entradas.some(x=>x.pid===p.id);
+  if (p.qtd<=0 && !usado) S.produtos.splice(S.produtos.indexOf(p),1); }
+function folhaEntradas(){
+  const grupos = new Map(); [...S.entradas].sort((a,b)=>a.data<b.data?1:-1).forEach(e => { const k = e.data+'|'+ORIG(e.origem); if (!grupos.has(k)) grupos.set(k,[]); grupos.get(k).push(e); });
+  const gs = [...grupos.entries()];
+  abrir('Entradas no estoque', '<p class="mut small">O que entrou no estoque, por data. Se algo entrou errado, dá para desfazer: a quantidade sai do produto e o custo médio volta.</p>'+
+   (gs.length ? gs.map(([k,es],gi) => { const [d] = k.split('|'); const u = es.reduce((a,e)=>a+e.qtd,0);
+     return '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px"><b>'+dBR(d)+'</b><span class="mut small">'+esc(ORIG(es[0].origem))+'</span></div><p class="small" style="margin:4px 0 8px">'+es.length+' '+plural(es.length,'produto','produtos')+' · '+u+' '+plural(u,'unidade','unidades')+'</p>'+
+      es.slice(0,30).map(e => '<div class="parc"><span>'+e.qtd+'x '+esc(e.nome.split(' - ')[0])+'</span><button class="btn line sm" data-de="'+esc(e.id)+'">Desfazer</button></div>').join('')+(es.length>30?'<p class="small mut">e mais '+(es.length-30)+'</p>':'')+
+      (es.length>1?'<button class="btn bad full" style="margin-top:10px" data-dg="'+gi+'">Desfazer toda esta entrada</button>':'')+'</div>'; }).join('') : '<div class="empty">Nenhuma entrada registrada ainda.</div>'),
+   b => {
+     b.querySelectorAll('[data-de]').forEach(x => x.onclick = async () => { const e = S.entradas.find(y=>y.id===x.dataset.de); if (!e) return; const p = S.produtos.find(y=>y.id===e.pid);
+       const vendeu = p && p.qtd < e.qtd;
+       if (await confirmar('Desfazer esta entrada?', 'Sai '+e.qtd+'x '+e.nome.split(' - ')[0]+' do estoque.'+(vendeu?' Já foi vendida parte, então o estoque desse produto fica zerado.':'')+(e.origem==='kit desmontado'?' O kit não volta sozinho: ajuste a quantidade do kit no produto.':''), 'Desfazer', true)) { desfazerEntrada(e); mudou(); folhaEntradas(); toast('Entrada desfeita'); } else folhaEntradas(); });
+     b.querySelectorAll('[data-dg]').forEach(x => x.onclick = async () => { const es = gs[Number(x.dataset.dg)][1];
+       if (await confirmar('Desfazer toda esta entrada?', 'Saem do estoque os '+es.length+' produtos que entraram juntos em '+dBR(es[0].data)+'.', 'Desfazer tudo', true)) { es.forEach(desfazerEntrada); mudou(); folhaEntradas(); toast('Entrada desfeita'); } else folhaEntradas(); });
+   });
+}
+
 /* ===== Estoque ===== */
 function tEstoque(m){
   const und = prodQtdTotal(), custo = S.produtos.reduce((a,p)=>a+Math.max(0,p.qtd)*p.custo,0), venda = S.produtos.reduce((a,p)=>a+Math.max(0,p.qtd)*p.preco,0);
   m.innerHTML = '<div class="wrap"><div class="sec"><h2>Estoque</h2><span class="mut small">'+S.produtos.length+' produtos · '+und+' unidades</span></div>'+
-   '<div class="acts"><button class="btn" id="eScan">'+ic('bar')+'Chegou produto</button><button class="btn sec2" id="eNovo">'+ic('plus')+'Novo produto</button><button class="btn line" id="eKit">'+ic('gift')+'Chegou kit para vender separado</button></div>'+
+   '<div class="acts"><button class="btn" id="eScan">'+ic('bar')+'Chegou produto</button><button class="btn sec2" id="eNovo">'+ic('plus')+'Novo produto</button><button class="btn line" id="eKit">'+ic('gift')+'Chegou kit para vender separado</button><button class="btn line" id="eEnt">'+ic('cal')+'Entradas por data</button></div>'+
    '<div class="tot"><div><span>Custou</span><b>'+brl(custo)+'</b></div><div><span>Vendendo tudo</span><b>'+brl(venda)+'</b></div><div><span>Lucro possível</span><b class="okc">'+brl(venda-custo)+'</b></div></div>'+
    '<div class="search">'+ic('search',22)+'<input class="in" id="eQ" type="search" placeholder="Buscar pelo nome ou código" value="'+esc(filtroEst.q)+'" autocomplete="off"></div>'+
    '<div class="chips" id="eM">'+['Todas','Natura','Avon','Outra'].map(x=>'<button class="chip" data-m="'+x+'" aria-pressed="'+(filtroEst.marca===x)+'">'+(x==='Outra'?'Outras':x)+'</button>').join('')+'</div>'+
@@ -561,6 +588,7 @@ function tEstoque(m){
   m.querySelector('#eScan').onclick = () => folhaScan('entrada');
   m.querySelector('#eNovo').onclick = () => folhaProdutoNovo({});
   m.querySelector('#eKit').onclick = () => folhaKit(null);
+  m.querySelector('#eEnt').onclick = folhaEntradas;
   lista();
 }
 function infoValidade(p){ const mm = mesesAteVencer(p.validade); if (mm===null) return ''; if (mm<0) return '<span class="tag bad">venceu '+esc(p.validade)+'</span>'; if (mm<=6) return '<span class="tag gold">vence '+esc(p.validade)+'</span>'; return 'vence '+esc(p.validade); }
@@ -648,13 +676,13 @@ function folhaProdutoNovo(pre){
    });
 }
 /* Kit: divide o que foi pago pelos itens, na proporção do preço de revista */
-function folhaKit(kit, depois){
+function folhaKit(kit, depois, estado){
   const salvo = kit ? (S.config.kits||{})[kit.id] : null;
-  let itens = (salvo && salvo.length ? salvo : [{nome:'',revista:0,qtd:1},{nome:'',revista:0,qtd:1}]).map(x => ({...x}));
+  let itens = estado ? estado.itens : (salvo && salvo.length ? salvo : [{nome:'',revista:0,qtd:1},{nome:'',revista:0,qtd:1}]).map(x => ({...x}));
   const nomes = [...new Set(S.produtos.map(p=>p.nome))].sort((a,b)=>a.localeCompare(b,'pt'));
   abrir(kit ? 'Desmontar kit' : 'Chegou kit para vender separado', (kit ? '<p><b>'+esc(kit.nome)+'</b><br><span class="mut small">Tem '+kit.qtd+' no estoque · você vende o kit por '+brl(kit.preco)+'</span></p>' : '<p class="mut">Para um kit que chegou e você já quer vender cada peça separada.</p>')+
    (kit && kit.qtd>1 ? '<label class="f">Quantos kits vai desmontar?</label>'+stepper('kN',1,1) : '')+
-   '<label class="f" for="kP">Quanto você pagou '+(kit?'em cada kit':'no kit')+' (R$)?</label><input class="in" id="kP" inputmode="decimal" value="'+(kit&&kit.custo?fmtN(kit.custo):'')+'">'+
+   '<label class="f" for="kP">Quanto você pagou '+(kit?'em cada kit':'no kit')+' (R$)?</label><input class="in" id="kP" inputmode="decimal" value="'+(estado ? estado.pago : (kit&&kit.custo?fmtN(kit.custo):''))+'">'+
    '<h3 style="margin-top:18px">O que vem dentro</h3><p class="small mut">Para cada peça: o nome, o preço na revista e quantas vêm no kit.</p><div id="kL"></div>'+
    '<button class="btn line sm" id="kAdd">'+ic('plus',20)+'Mais uma peça</button>'+
    '<datalist id="kNomes">'+nomes.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
@@ -665,7 +693,7 @@ function folhaKit(kit, depois){
      const conta = () => { const pago = num(qv(b,'kP').value); const tot = itens.reduce((a,x)=>a+x.revista*x.qtd,0); const f = tot>0 ? pago/tot : 0;
        itens.forEach(x => x.custo = r2(x.revista*f)); return {pago, tot, f}; };
      const lista = () => { qv(b,'kL').innerHTML = itens.map((x,i) => { const ex = S.produtos.find(p=>p.nome===x.nome);
-         return '<div class="card" style="padding:12px 14px"><input class="in" list="kNomes" data-n="'+i+'" placeholder="Nome da peça" value="'+esc(x.nome)+'">'+
+         return '<div class="card" style="padding:12px 14px"><div style="display:flex;gap:8px"><input class="in" list="kNomes" data-n="'+i+'" placeholder="Nome da peça" value="'+esc(x.nome)+'" style="flex:1"><button class="btn sec2" data-scan="'+i+'" aria-label="Ler código de barras da peça" style="flex:none;padding:10px 14px">'+ic('bar',22)+'</button></div>'+(x.ean?'<p class="small mut" style="margin:4px 0 0">código de barras '+esc(x.ean)+'</p>':'')+
           '<p class="small" style="margin:4px 0 0" data-st="'+i+'">'+(ex?'<span class="okc">já no estoque (tem '+ex.qtd+'), soma lá</span>':x.nome?'<span class="goldc">produto novo</span>':'')+'</p>'+
           '<div class="g2" style="margin-top:6px"><div><label class="f" style="margin-top:4px">Preço na revista</label><input class="in" inputmode="decimal" data-r="'+i+'" value="'+(x.revista?fmtN(x.revista):'')+'"></div><div><label class="f" style="margin-top:4px">Quantas no kit</label><input class="in" inputmode="numeric" data-q="'+i+'" value="'+x.qtd+'"></div></div>'+
           '<p class="small" style="margin:8px 0 0" data-c="'+i+'"></p>'+(itens.length>1?'<button class="btn line sm" data-x="'+i+'" style="margin-top:6px">Tirar esta peça</button>':'')+'</div>'; }).join('');
@@ -675,6 +703,10 @@ function folhaKit(kit, depois){
        b.querySelectorAll('[data-r]').forEach(e => e.oninput = () => { itens[e.dataset.r].revista = num(e.value); res(); });
        b.querySelectorAll('[data-q]').forEach(e => e.oninput = () => { itens[e.dataset.q].qtd = Math.max(1, parseInt(e.value)||1); res(); });
        b.querySelectorAll('[data-x]').forEach(e => e.onclick = () => { itens.splice(Number(e.dataset.x),1); lista(); });
+       b.querySelectorAll('[data-scan]').forEach(e => e.onclick = () => { const i = Number(e.dataset.scan); const est = {itens, pago: qv(b,'kP').value, n: qv(b,'kN')?.value};
+         fecharCb=null; fechar();
+         folhaScan('peca', (p, cod) => { const x = itens[i]; x.ean = cod; if (p) { x.nome = p.nome; if (!x.revista) x.revista = p.revista || p.preco; toast('Achei: '+p.nome.split(' - ')[0]); } else toast('Código novo. Escreva o nome da peça, e o app guarda o código.'); folhaKit(kit, depois, est); },
+           () => folhaKit(kit, depois, est)); });
        res(); };
      const res = () => { const {pago, tot, f} = conta(); const n = nK();
        itens.forEach((x,i) => { const el = b.querySelector('[data-c="'+i+'"]'); if (el) el.innerHTML = x.revista>0 && pago>0 ? 'Custo de cada: <b>'+brl(x.custo)+'</b>' : ''; });
@@ -683,20 +715,21 @@ function folhaKit(kit, depois){
        let h = 'As peças somam <b>'+brl(tot)+'</b> na revista, e você pagou <b>'+brl(pago)+'</b>, ou seja, cada peça sai por <b>'+Math.round(f*100)+'%</b> do preço da revista.';
        h += '<br>Vendendo separado'+(itens.some(x=>!S.produtos.find(p=>p.nome===x.nome))?' pelo preço da revista':'')+', o lucro é <b class="okc">'+brl((sep-pago)*n)+'</b>'+(kit?'. Vendendo o kit inteiro, é <b>'+brl((kit.preco-pago)*n)+'</b>.':'.');
        qv(b,'kR').innerHTML = h; };
+     if (estado && estado.n && qv(b,'kN')) qv(b,'kN').value = estado.n;
      ligarSteppers(b, res); qv(b,'kP').oninput = res;
      qv(b,'kAdd').onclick = () => { itens.push({nome:'',revista:0,qtd:1}); lista(); };
      lista();
      if (qv(b,'kSo')) qv(b,'kSo').onclick = () => { const ok = itens.filter(x => x.nome); if (!ok.length) { toast('Escreva pelo menos uma peça'); return; }
-       S.config.kits = {...(S.config.kits||{}), [kit.id]: ok.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd}))}; if (num(qv(b,'kP').value)>0 && !kit.custo) kit.custo = r2(num(qv(b,'kP').value)); fecharCb=null; fechar(); mudou(); toast('Peças do kit guardadas'); };
+       S.config.kits = {...(S.config.kits||{}), [kit.id]: ok.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd, ean:x.ean||''}))}; if (num(qv(b,'kP').value)>0 && !kit.custo) kit.custo = r2(num(qv(b,'kP').value)); fecharCb=null; fechar(); mudou(); toast('Peças do kit guardadas'); };
      qv(b,'kOk').onclick = () => { const {pago, tot} = conta(); const n = nK(); const ok = itens.filter(x => x.nome && x.revista>0);
        if (!(pago>0)) { toast('Ponha quanto pagou no kit'); return; } if (!ok.length || ok.length!==itens.length) { toast('Complete o nome e o preço de revista de cada peça'); return; }
        const antesP = JSON.parse(JSON.stringify(S.produtos)), antesE = S.entradas.length, antesK = JSON.stringify(S.config.kits||{});
        const origem = kit ? 'kit desmontado' : 'kit';
-       ok.forEach(x => { const q = x.qtd*n; let p = S.produtos.find(y=>y.nome===x.nome);
-         if (p) { const tq = Math.max(0,p.qtd)+q; p.custo = tq ? r2((Math.max(0,p.qtd)*p.custo + q*x.custo)/tq) : x.custo; p.qtd += q; if (!p.revista) p.revista = x.revista; }
-         else { p = {id:uid(), codigo:'', ean:'', nome:x.nome, marca: kit?.marca || 'Natura', categoria: kit?.categoria || 'Outros', preco:x.revista, custo:x.custo, revista:x.revista, validade: kit?.validade || '', qtd:q}; S.produtos.push(p); }
+       ok.forEach(x => { const q = x.qtd*n; let p = (x.ean && S.produtos.find(y=>y.ean===x.ean)) || S.produtos.find(y=>y.nome===x.nome);
+         if (p) { const tq = Math.max(0,p.qtd)+q; p.custo = tq ? r2((Math.max(0,p.qtd)*p.custo + q*x.custo)/tq) : x.custo; p.qtd += q; if (!p.revista) p.revista = x.revista; if (x.ean && !p.ean) p.ean = x.ean; }
+         else { p = {id:uid(), codigo:'', ean:x.ean||'', nome:x.nome, marca: kit?.marca || 'Natura', categoria: kit?.categoria || 'Outros', preco:x.revista, custo:x.custo, revista:x.revista, validade: kit?.validade || '', qtd:q}; S.produtos.push(p); }
          S.entradas.push({id:uid(), data:hoje(), pid:p.id, nome:p.nome, qtd:q, custo:x.custo, brinde:false, origem}); });
-       if (kit) { kit.qtd -= n; S.config.kits = {...(S.config.kits||{}), [kit.id]: itens.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd}))}; }
+       if (kit) { kit.qtd -= n; S.config.kits = {...(S.config.kits||{}), [kit.id]: itens.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd, ean:x.ean||''}))}; }
        fecharCb=null; fechar(); mudou(); if (depois) depois();
        toast(ok.reduce((a,x)=>a+x.qtd*n,0)+' peças no estoque', () => { S.produtos = antesP; S.entradas.splice(antesE); S.config.kits = JSON.parse(antesK); mudou(); }); };
    });
@@ -706,8 +739,8 @@ const arred = v => { if (v<=0) return 0; const f = Math.floor(v), a = f - 0.1, b
 /* ===== Câmera / código de barras ===== */
 let camParar = null;
 function pararCamera(){ if (camParar) { try{ camParar(); }catch(e){} camParar = null; } }
-function folhaScan(modo, aoAchar){
-  abrir(modo==='venda' ? 'Ler código do produto' : 'Chegou produto',
+function folhaScan(modo, aoAchar, aoFechar){
+  abrir(modo==='venda' ? 'Ler código do produto' : modo==='peca' ? 'Ler código da peça' : 'Chegou produto',
    '<p class="mut">Aponte a câmera para o código de barras da caixa.</p><video id="cam" playsinline muted></video><p id="camMsg" class="small mut"></p>'+
    '<label class="f" for="cDig">Ou digite os números do código</label><div class="acts"><input class="in" id="cDig" inputmode="numeric" style="flex:1 1 180px"><button class="btn" id="cOk">Procurar</button></div>'+
    (modo==='entrada'?'<p class="mut small" style="margin-top:16px">Sem código de barras? <button class="btn line sm" id="cLista">Escolher na lista</button></p>':'<div id="cAdd" style="margin-top:12px"></div><button class="btn full" style="margin-top:12px" id="cPronto">'+ic('check')+'Pronto</button>'),
@@ -717,6 +750,7 @@ function folhaScan(modo, aoAchar){
        if (cod===ult && Date.now()-ultT < 2500) return true; ult = cod; ultT = Date.now();
        const p = S.produtos.find(x => x.ean===cod) || S.produtos.find(x => x.codigo && x.codigo.replace(/^0+/,'')===cod.replace(/^0+/,''));
        navigator.vibrate?.(80);
+       if (modo==='peca'){ pararCamera(); fecharCb=null; fechar(); aoAchar(p, cod); return false; }
        if (modo==='venda'){
          if (p) { if (aoAchar(p)) lidos.push(p.nome); const box = qv(b,'cAdd'); if (box) box.innerHTML = '<div class="note okc"><b>✓ '+esc(p.nome)+'</b><br>Pode ler o próximo, ou tocar em Pronto.</div>'+(lidos.length>1?'<p class="small mut">Lidos agora: '+lidos.length+'</p>':''); if (qv(b,'cDig')) qv(b,'cDig').value=''; return true; }
          pararCamera(); fecharCb=null; fechar();
@@ -729,7 +763,7 @@ function folhaScan(modo, aoAchar){
      if (qv(b,'cLista')) qv(b,'cLista').onclick = () => { fecharCb=null; pararCamera(); fechar(); folhaEscolher('Qual produto chegou?', p => folhaEntrada(p.id), true); };
      if (qv(b,'cPronto')) qv(b,'cPronto').onclick = () => { pararCamera(); fechar(); };
      iniciarCamera(qv(b,'cam'), qv(b,'camMsg'), achou);
-   }, pararCamera);
+   }, () => { pararCamera(); if (aoFechar) aoFechar(); });
 }
 async function iniciarCamera(video, msg, cb){
   const falhou = () => { msg.textContent = CONFIG.previa ? 'Na prévia a câmera não abre. No app publicado, no celular, ela abre aqui. Para testar, digite um código abaixo.' : 'Não consegui abrir a câmera. Confira se o Chrome tem permissão de usar a câmera, ou digite os números abaixo.'; video.style.display='none'; };
@@ -1112,7 +1146,7 @@ function previaEntrada(itens, origem, nota){
        itens.filter(x=>x.marcar).forEach(x => { let p = x.ex;
          if (p) { const tq = Math.max(0,p.qtd)+x.qtd; p.custo = tq ? r2((Math.max(0,p.qtd)*p.custo + x.qtd*x.custo)/tq) : x.custo; p.qtd += x.qtd; if (x.ean && !p.ean) p.ean = x.ean; if (x.validade && !p.validade) p.validade = x.validade; if (!p.preco && x.preco) p.preco = x.preco; }
          else { p = {id:uid(),codigo:x.codigo,ean:x.ean,nome:x.nome,marca:x.marca,categoria:x.categoria,preco:x.preco,custo:x.custo,revista:0,validade:x.validade,qtd:x.qtd}; S.produtos.push(p); }
-         if (conta) S.entradas.push({id:uid(),data,pid:p.id,nome:p.nome,qtd:x.qtd,custo:x.custo,brinde:x.custo===0,origem}); n++; u+=x.qtd; });
+         S.entradas.push({id:uid(),data:hoje(),pid:p.id,nome:p.nome,qtd:x.qtd,custo:x.custo,brinde:x.custo===0,origem: conta ? origem : origem+' (não é compra)'}); n++; u+=x.qtd; });
        if (nota?.chave) S.config.notas.push(nota.chave);
        fechar(); mudou(); toast(n+' '+plural(n,'produto','produtos')+' e '+u+' unidades no estoque'); };
    });
