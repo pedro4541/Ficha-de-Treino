@@ -166,7 +166,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.7' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.8' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -510,13 +510,24 @@ function folhaVenda(v){
    (v.desconto ? '<div class="parc"><span>'+(v.desconto>0?'Desconto':'Acréscimo')+'</span><b>'+brl(Math.abs(v.desconto))+'</b></div>' : '')+
    '<div class="bigtotal"><span>Total</span><b>'+brl(v.total)+'</b></div><p class="small okc">Lucro: '+brl(lucroVenda(v))+'</p>'+
    '<h3 style="margin-top:16px">Pagamento</h3>'+v.parcelas.map(p=>'<div class="parc"><span>'+(v.parcelas.length>1?p.n+'ª · ':'')+(p.pago?'recebido em '+dBR(p.pagoEm||p.venc):'vence '+dBR(p.venc))+'</span><b class="'+(p.pago?'okc':'')+'">'+brl(p.valor)+'</b></div>').join('')+
+   '<h3 style="margin-top:18px">Resumo para a cliente</h3>'+botoesMsg(cliente(v.cid)?.tel, msgRecibo(v), 'Mandar no WhatsApp')+
    '<div style="margin-top:24px"><button class="btn bad full" id="vdX">Apagar esta venda</button><p class="small mut">Os produtos voltam para o estoque.</p></div>',
-   b => { qv(b,'vdX').onclick = async () => { if (await confirmar('Apagar a venda?', 'A venda de '+brl(v.total)+' para '+nomeCli(v)+' sai do app, e os produtos voltam para o estoque.', 'Apagar venda', true)) { desfazerVenda(v); render(); toast('Venda apagada'); } }; });
+   b => { ligarMsg(b, msgRecibo(v)); qv(b,'vdX').onclick = async () => { if (await confirmar('Apagar a venda?', 'A venda de '+brl(v.total)+' para '+nomeCli(v)+' sai do app, e os produtos voltam para o estoque.', 'Apagar venda', true)) { desfazerVenda(v); render(); toast('Venda apagada'); } }; });
 }
 function folhaAniv(lista){
   abrir('Aniversários da semana', lista.length ? lista.map(({c,k}) => { const tc = totalCliente(c); const msg = 'Feliz aniversário, '+primeiro(c.nome)+'! 🎉 Muita saúde e alegria para você!'+ASS;
     return '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px"><h3>'+esc(c.nome)+(c.exemplo?' <span class="tag ex">exemplo</span>':'')+'</h3><b class="goldc">'+(k===0?'Hoje':k===1?'Amanhã':SEM[pd(addDias(hoje(),k)).getDay()])+'</b></div><p class="mut small">'+esc(c.aniv)+' · já comprou '+brl(tc.tot)+'</p>'+(c.tel?'<a class="btn wa full" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,msg))+'">'+ic('wa')+'Mandar parabéns</a>':'')+'</div>'; }).join('') : '<div class="empty">Nenhum aniversário nos próximos 7 dias.</div>');
 }
+
+/* Copiar e compartilhar textos */
+async function copiar(txt){ try { await navigator.clipboard.writeText(txt); toast('Copiado! Agora é só colar no WhatsApp.'); return; } catch(e){}
+  try { const t = document.createElement('textarea'); t.value = txt; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (ok) { toast('Copiado! Agora é só colar no WhatsApp.'); return; } } catch(e){}
+  toast('Não consegui copiar. Segure o dedo no texto para copiar.'); }
+function botoesMsg(tel, txt, rotulo){ const pode = !!navigator.share;
+  return '<div class="note" style="white-space:pre-wrap;user-select:text;-webkit-user-select:text">'+esc(txt)+'</div><div class="acts">'+
+   (tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(tel,txt))+'">'+ic('wa',22)+rotulo+'</a>':'')+
+   '<button class="btn sec2" data-copiar="1">Copiar</button>'+(pode?'<button class="btn line" data-share="1">Compartilhar</button>':'')+'</div>'; }
+function ligarMsg(root, txt){ root.querySelectorAll('[data-copiar]').forEach(b => b.onclick = () => copiar(txt)); root.querySelectorAll('[data-share]').forEach(b => b.onclick = () => navigator.share({text:txt}).catch(()=>{})); }
 
 /* ===== Estoque ===== */
 function tEstoque(m){
@@ -812,10 +823,13 @@ function msgRecibo(v){ const c = cliente(v.cid); const nomeCurto = n => String(n
   else { const ds = v.parcelas.map(p=>dCurta(p.venc)); const lista = ds.slice(0,-1).join(', ')+' e '+ds[ds.length-1];
     const ps = v.parcelas, ult = ps[ps.length-1].valor, igual = ps.every(p=>p.valor===ps[0].valor);
     pag = 'Valor total: '+brl(v.total)+', em '+ps.length+'x de '+brl(ps[0].valor)+(igual?'':' (a última de '+brl(ult)+')')+', nos dias '+lista+'.'+(v.parcelas[0].pago?' A 1ª já está paga.':''); }
-  return 'Oi, '+primeiro(c?.nome)+'! Obrigada por comprar no Cantinho Belli! 🎉\n\nSeus produtos:\n'+v.itens.map(i=>'✨ '+(i.qtd>1?i.qtd+'x ':'')+nomeCurto(i.nome)).join('\n')+'\n\n'+pag+'\n\nSempre que precisar, é só chamar!'+ASS; }
+  const nm = c ? primeiro(c.nome) : primeiro(v.cliente);
+  return (nm ? 'Oi, '+nm+'!' : 'Oi!')+' Obrigada por comprar no Cantinho Belli! 🎉\n\nSeus produtos:\n'+v.itens.map(i=>'✨ '+(i.qtd>1?i.qtd+'x ':'')+nomeCurto(i.nome)).join('\n')+'\n\n'+pag+'\n\nSempre que precisar, é só chamar!'+ASS; }
 function vendaFeita(v){ const c = v.cid ? cliente(v.cid) : null;
   $('#main').innerHTML = '<div class="wrap" style="text-align:center;padding-top:40px"><div style="color:var(--ok)">'+ic('check',64)+'</div><h2>Venda registrada!</h2><p class="hi" style="margin:10px 0">'+brl(v.total)+'</p><p class="mut">'+esc(nomeCli(v))+' · '+esc(resumoParcelas(v))+'</p><p class="mut small">O estoque já foi atualizado.</p>'+
-   '<div class="acts" style="margin-top:20px;flex-direction:column">'+(c&&c.tel?'<a class="btn wa full" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,msgRecibo(v)))+'">'+ic('wa')+'Mandar resumo no WhatsApp</a>':'')+'<button class="btn full" id="fNova">'+ic('plus')+'Fazer outra venda</button><button class="btn sec2 full" id="fIni">Ir para o início</button><button class="btn line full" id="fDes">Desfazer esta venda</button></div></div>';
+   '<div style="text-align:left;margin-top:20px"><h3>Resumo para a cliente</h3>'+botoesMsg(c&&c.tel, msgRecibo(v), 'Mandar no WhatsApp')+'</div>'+
+   '<div class="acts" style="margin-top:20px;flex-direction:column"><button class="btn full" id="fNova">'+ic('plus')+'Fazer outra venda</button><button class="btn sec2 full" id="fIni">Ir para o início</button><button class="btn line full" id="fDes">Desfazer esta venda</button></div></div>';
+  ligarMsg($('#main'), msgRecibo(v));
   $('#fNova').onclick = () => render(); $('#fIni').onclick = () => go('inicio');
   $('#fDes').onclick = async () => { if (await confirmar('Desfazer a venda?', 'A venda sai do app e os produtos voltam para o estoque.', 'Desfazer venda', true)) { desfazerVenda(v); go('vender'); toast('Venda desfeita'); } };
   scrollTo(0,0); }
@@ -833,7 +847,7 @@ function tReceber(m){
   const card = ({v,p}) => { const c = cliente(v.cid); const d = dias(t,p.venc); const st = d<0 ? '<b class="badc">atrasada há '+(-d)+' '+plural(-d,'dia','dias')+'</b>' : d===0 ? '<b class="goldc">vence hoje</b>' : d===1 ? '<b class="goldc">vence amanhã</b>' : 'vence '+SEM[pd(p.venc).getDay()]+', '+dCurta(p.venc);
     return '<div class="card rec '+(d<0?'late':d<=7?'soon':'')+'"><div class="top2"><h3>'+esc(nomeCli(v))+(c?.exemplo?' <span class="tag ex">exemplo</span>':'')+'</h3><span class="val">'+brl(p.valor)+'</span></div>'+
      '<p class="small" style="margin:4px 0 12px">'+(v.parcelas.length>1?'Parcela '+p.n+' de '+v.parcelas.length+' · ':'')+st+'<br><span class="mut">Compra de '+dBR(v.data)+': '+esc(v.itens.map(i=>i.nome.split(' - ')[0]).join(', ').slice(0,90))+'</span></p>'+
-     '<div class="acts"><button class="btn" data-pg="'+esc(v.id)+'|'+p.n+'">'+ic('check',22)+'Recebi</button>'+(c&&c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,msgCobranca(v,p)))+'">'+ic('wa',22)+'Cobrar</a>':'')+'</div></div>'; };
+     '<div class="acts"><button class="btn" data-pg="'+esc(v.id)+'|'+p.n+'">'+ic('check',22)+'Recebi</button>'+(c&&c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,msgCobranca(v,p)))+'">'+ic('wa',22)+'Cobrar</a>':'<button class="btn sec2" data-cc="'+esc(v.id)+'|'+p.n+'">Copiar cobrança</button>')+'</div></div>'; };
   m.innerHTML = '<div class="wrap"><div class="sec"><h2>A receber</h2></div>'+
    '<div class="tot"><div><span>Em aberto</span><b>'+brl(tot)+'</b></div><div><span>Atrasado</span><b class="badc">'+brl(atr.reduce((a,o)=>a+o.p.valor,0))+'</b></div></div>'+
    '<div class="sw" id="rA"><button data-a="abertas" aria-pressed="'+(recAba==='abertas')+'">Para receber</button><button data-a="pagas" aria-pressed="'+(recAba==='pagas')+'">Já recebidas</button></div><div style="margin-top:14px">'+
@@ -846,6 +860,7 @@ function tReceber(m){
     abrir('Recebeu '+brl(p.valor)+'?', '<p>'+esc(nomeCli(v))+(v.parcelas.length>1?' · parcela '+p.n+' de '+v.parcelas.length:'')+'</p><label class="f">Como recebeu?</label><div class="pay" id="rF">'+[['pix','Pix'],['dinheiro','Dinheiro'],['cartao','Cartão']].map(([k,l],i)=>'<button data-f="'+k+'" aria-pressed="'+(i===0)+'">'+l+'</button>').join('')+'</div><button class="btn full" style="margin-top:16px" id="rOk">'+ic('check')+'Marcar como recebido</button>',
      bb => { let f = 'pix'; bb.querySelectorAll('#rF button').forEach(x => x.onclick = () => { f = x.dataset.f; bb.querySelectorAll('#rF button').forEach(y=>y.setAttribute('aria-pressed',y===x)); });
        qv(bb,'rOk').onclick = () => { p.pago = true; p.pagoEm = hoje(); p.forma = f; fechar(); mudou(); toast('Recebido: '+brl(p.valor), () => { p.pago = false; p.pagoEm = ''; p.forma=''; mudou(); }); }; }); });
+  m.querySelectorAll('[data-cc]').forEach(b => b.onclick = () => { const {v,p} = achar(b.dataset.cc); copiar(msgCobranca(v,p)); });
   m.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { const {p} = achar(b.dataset.un); p.pago = false; p.pagoEm=''; p.forma=''; mudou(); toast('Voltou para A receber'); });
 }
 
