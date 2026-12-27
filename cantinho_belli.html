@@ -162,7 +162,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.4' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v1.5' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -189,7 +189,7 @@ const primeiro = n => String(n||'').trim().split(/\s+/)[0] || '';
 const digits = s => String(s||'').replace(/\D/g,'');
 const waLink = (tel,msg) => { let d = digits(tel); if (!d) return ''; if (!(d.length >= 12 && d.startsWith('55'))) d = '55'+d; return 'https://wa.me/'+d+'?text='+encodeURIComponent(msg); };
 const fmtTel = t => { const d = digits(t); if (d.length===11) return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7); if (d.length===10) return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6); return t||''; };
-const ASS = '\n\nCom carinho,\nCátia 😘 😘 🌻';
+const ASS = '\nCátia\n😘 😘 🌻';
 const marcaTag = m => { const c = m==='Natura'?'na':m==='Avon'?'av':'ou'; return '<span class="tag '+c+'">'+esc(m||'Outra')+'</span>'; };
 const plural = (n,a,b) => n===1 ? a : b;
 
@@ -510,7 +510,7 @@ function folhaVenda(v){
    b => { qv(b,'vdX').onclick = async () => { if (await confirmar('Apagar a venda?', 'A venda de '+brl(v.total)+' para '+nomeCli(v)+' sai do app, e os produtos voltam para o estoque.', 'Apagar venda', true)) { desfazerVenda(v); render(); toast('Venda apagada'); } }; });
 }
 function folhaAniv(lista){
-  abrir('Aniversários da semana', lista.length ? lista.map(({c,k}) => { const tc = totalCliente(c); const msg = 'Feliz aniversário, '+primeiro(c.nome)+'! Que o seu dia seja lindo, cheio de carinho e alegria. Muita saúde e muitas felicidades para você!'+ASS;
+  abrir('Aniversários da semana', lista.length ? lista.map(({c,k}) => { const tc = totalCliente(c); const msg = 'Feliz aniversário, '+primeiro(c.nome)+'! 🎉 Muita saúde e alegria para você!'+ASS;
     return '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px"><h3>'+esc(c.nome)+(c.exemplo?' <span class="tag ex">exemplo</span>':'')+'</h3><b class="goldc">'+(k===0?'Hoje':k===1?'Amanhã':SEM[pd(addDias(hoje(),k)).getDay()])+'</b></div><p class="mut small">'+esc(c.aniv)+' · já comprou '+brl(tc.tot)+'</p>'+(c.tel?'<a class="btn wa full" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,msg))+'">'+ic('wa')+'Mandar parabéns</a>':'')+'</div>'; }).join('') : '<div class="empty">Nenhum aniversário nos próximos 7 dias.</div>');
 }
 
@@ -800,7 +800,15 @@ function tVender(m){
   carrinho(); clientes();
 }
 function resumoParcelas(v){ const ab = v.parcelas.filter(p=>!p.pago); if (!ab.length) return 'Pago.'; if (v.parcelas.length===1) return 'Para pagar até '+dBR(ab[0].venc)+'.'; return v.parcelas.length+'x de '+brl(v.parcelas[0].valor)+', a 1ª em '+dBR(v.parcelas[0].venc)+'.'; }
-function msgRecibo(v){ const c = cliente(v.cid); return 'Oi, '+primeiro(c?.nome)+'! Muito obrigada pela sua compra no Cantinho Belli, fiquei muito feliz!\n\n'+v.itens.map(i=>'• '+i.qtd+'x '+i.nome+' ('+brl(i.preco*i.qtd)+')').join('\n')+(v.desconto?'\nDesconto: '+brl(v.desconto):'')+'\nTotal: '+brl(v.total)+'\n'+resumoParcelas(v)+'\n\nEspero que você ame! Qualquer coisa, é só me chamar.'+ASS; }
+function msgRecibo(v){ const c = cliente(v.cid); const nomeCurto = n => String(n).split(' - ')[0].trim();
+  const ab = v.parcelas.filter(p=>!p.pago); const FP = {pix:'no Pix',dinheiro:'em dinheiro',cartao:'no cartão'};
+  let pag;
+  if (!ab.length) pag = 'Valor total: '+brl(v.total)+', pago'+(FP[v.forma]?' '+FP[v.forma]:'')+'.';
+  else if (v.parcelas.length===1) pag = 'Valor total: '+brl(v.total)+', pra pagar até '+dBR(ab[0].venc)+'!';
+  else { const ds = v.parcelas.map(p=>dCurta(p.venc)); const lista = ds.slice(0,-1).join(', ')+' e '+ds[ds.length-1];
+    const ps = v.parcelas, ult = ps[ps.length-1].valor, igual = ps.every(p=>p.valor===ps[0].valor);
+    pag = 'Valor total: '+brl(v.total)+', em '+ps.length+'x de '+brl(ps[0].valor)+(igual?'':' (a última de '+brl(ult)+')')+', nos dias '+lista+'.'+(v.parcelas[0].pago?' A 1ª já está paga.':''); }
+  return 'Oi, '+primeiro(c?.nome)+'! Obrigada por comprar no Cantinho Belli! 🎉\n\nSeus produtos:\n'+v.itens.map(i=>'✨ '+(i.qtd>1?i.qtd+'x ':'')+nomeCurto(i.nome)).join('\n')+'\n\n'+pag+'\n\nSempre que precisar, é só chamar!'+ASS; }
 function vendaFeita(v){ const c = v.cid ? cliente(v.cid) : null;
   $('#main').innerHTML = '<div class="wrap" style="text-align:center;padding-top:40px"><div style="color:var(--ok)">'+ic('check',64)+'</div><h2>Venda registrada!</h2><p class="hi" style="margin:10px 0">'+brl(v.total)+'</p><p class="mut">'+esc(nomeCli(v))+' · '+esc(resumoParcelas(v))+'</p><p class="mut small">O estoque já foi atualizado.</p>'+
    '<div class="acts" style="margin-top:20px;flex-direction:column">'+(c&&c.tel?'<a class="btn wa full" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,msgRecibo(v)))+'">'+ic('wa')+'Mandar resumo no WhatsApp</a>':'')+'<button class="btn full" id="fNova">'+ic('plus')+'Fazer outra venda</button><button class="btn sec2 full" id="fIni">Ir para o início</button><button class="btn line full" id="fDes">Desfazer esta venda</button></div></div>';
@@ -812,8 +820,8 @@ function desfazerVenda(v){ v.itens.forEach(i => { const p = S.produtos.find(x=>x
 /* ===== A receber ===== */
 let recAba = 'abertas';
 function msgCobranca(v,p){ const c = cliente(v.cid); const t = hoje(); const quando = p.venc<t ? 'que venceu em '+dCurta(p.venc) : p.venc===t ? 'que vence hoje' : 'que vence em '+dCurta(p.venc);
-  const qual = v.parcelas.length>1 ? 'da parcela '+p.n+' de '+v.parcelas.length : 'do pagamento da sua compra de '+dCurta(v.data);
-  return 'Oi, '+primeiro(c?.nome)+'! Tudo bem com você? Passando com carinho para lembrar '+qual+' do Cantinho Belli, no valor de '+brl(p.valor)+', '+quando+'. Pode ser pelo Pix ou do jeito que ficar melhor para você. Muito obrigada pela confiança!'+ASS; }
+  const qual = v.parcelas.length>1 ? 'da parcela '+p.n+' de '+v.parcelas.length : 'do pagamento da compra de '+dCurta(v.data);
+  return 'Oi, '+primeiro(c?.nome)+'! Tudo bem? Passando para lembrar '+qual+', de '+brl(p.valor)+', '+quando+'. Pode ser pelo Pix. Obrigada!'+ASS; }
 function tReceber(m){
   const t = hoje(), ab = parcelasAbertas();
   const tot = ab.reduce((a,o)=>a+o.p.valor,0), atr = ab.filter(o=>o.p.venc<t), sem = ab.filter(o=>o.p.venc>=t && o.p.venc<=addDias(t,7)), dep = ab.filter(o=>o.p.venc>addDias(t,7));
@@ -881,7 +889,7 @@ function folhaVerCliente(id){
   const c = cliente(id); if (!c) return; const t = totalCliente(c); const vs = S.vendas.filter(v=>v.cid===id).sort((a,b)=>a.data<b.data?1:-1);
   abrir(c.nome, (c.exemplo?'<p><span class="tag ex">cliente de exemplo</span></p>':'')+'<p class="mut">'+esc(fmtTel(c.tel))+(c.aniv?' · aniversário '+esc(c.aniv):'')+(c.obs?'<br>'+esc(c.obs):'')+'</p>'+
    '<div class="tot"><div><span>Já comprou</span><b>'+brl(t.tot)+'</b></div><div><span>Está devendo</span><b class="'+(t.dev?'badc':'')+'">'+brl(t.dev)+'</b></div></div>'+
-   '<div class="acts">'+(c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,'Oi, '+primeiro(c.nome)+'! Tudo bem com você?'+ASS))+'">'+ic('wa')+'WhatsApp</a>':'')+'<button class="btn sec2" id="vEd">Editar</button></div>'+
+   '<div class="acts">'+(c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,'Oi, '+primeiro(c.nome)+'! Tudo bem?'+ASS))+'">'+ic('wa')+'WhatsApp</a>':'')+'<button class="btn sec2" id="vEd">Editar</button></div>'+
    '<h3 style="margin-top:22px">Compras</h3>'+(vs.length ? vs.map(v => '<div class="card" style="margin-top:10px;cursor:pointer" data-vv="'+esc(v.id)+'"><div class="top2" style="display:flex;justify-content:space-between"><b>'+dBR(v.data)+'</b><b>'+brl(v.total)+'</b></div><p class="small" style="margin:4px 0 0">'+esc(v.itens.map(i=>i.qtd+'x '+i.nome.split(' - ')[0]).join(', '))+'</p><p class="small '+(aberto(v)?'badc':'okc')+'" style="margin:4px 0 0">'+(aberto(v)?'Falta receber '+brl(aberto(v)):'Pago')+(v.entregue?'':' · falta entregar')+'</p></div>').join('') : '<p class="mut">Nenhuma compra ainda.</p>')+
    '<div style="margin-top:24px"><button class="btn bad full" id="vX">Apagar cliente</button></div>',
    b => { b.querySelectorAll('[data-vv]').forEach(x => x.onclick = () => { fecharCb=null; fechar(); folhaVenda(S.vendas.find(y=>y.id===x.dataset.vv)); });
@@ -895,7 +903,7 @@ function tEntregas(m){
   m.innerHTML = '<div class="wrap"><div class="sec"><h2>Entregas pendentes</h2><span class="mut small">'+pend.length+'</span></div>'+
    (pend.length ? pend.map(v => { const c = cliente(v.cid); return '<div class="card"><div class="top2" style="display:flex;justify-content:space-between;gap:10px"><h3>'+esc(nomeCli(v))+(c?.exemplo?' <span class="tag ex">exemplo</span>':'')+'</h3><span class="mut small">venda de '+dCurta(v.data)+'</span></div>'+
     '<p style="margin:6px 0 12px">'+v.itens.map(i=>esc(i.qtd+'x '+i.nome)).join('<br>')+'</p><p class="small '+(aberto(v)?'badc':'okc')+'">'+(aberto(v)?'Falta receber '+brl(aberto(v)):'Já pago')+'</p>'+
-    '<div class="acts"><button class="btn" data-e="'+esc(v.id)+'">'+ic('check',22)+'Entreguei</button>'+(c&&c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,'Oi, '+primeiro(c.nome)+'! Seu pedido do Cantinho Belli já está separadinho com muito carinho. Quando fica bom para eu entregar? Se preferir, pode vir buscar também.'+ASS))+'">'+ic('wa',22)+'Avisar</a>':'')+'</div></div>'; }).join('')
+    '<div class="acts"><button class="btn" data-e="'+esc(v.id)+'">'+ic('check',22)+'Entreguei</button>'+(c&&c.tel?'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waLink(c.tel,'Oi, '+primeiro(c.nome)+'! Seu pedido do Cantinho Belli está pronto. Quando fica bom para eu entregar?'+ASS))+'">'+ic('wa',22)+'Avisar</a>':'')+'</div></div>'; }).join('')
     : '<div class="empty">'+ic('truck',44)+'<p>Tudo entregue.</p></div>')+'</div>';
   m.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const v = S.vendas.find(x=>x.id===b.dataset.e); v.entregue = true; v.entregueEm = hoje(); mudou(); toast('Marcado como entregue', () => { v.entregue = false; v.entregueEm=''; mudou(); }); });
 }
