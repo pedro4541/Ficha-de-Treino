@@ -166,8 +166,17 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.4' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.5' };
 const SEED = [];
+/* Novidades: a mais nova primeiro. Escrever para a Cátia, em palavras simples. */
+const NOVIDADES = [
+  {v:'v2.5', d:'27/12/2026', itens:['Esta tela de Novidades: sempre que o app mudar, você vê aqui o que tem de novo.']},
+  {v:'v2.4', d:'27/12/2026', itens:['Cada produto mostra as unidades Disponíveis, Vendidas e Excluídas, como no app antigo.','Nada some mais: o que sai do estoque vai para Excluídas, e dá para voltar ao estoque.','Quando você diminui a quantidade de um produto, a diferença fica guardada em Excluídas.']},
+  {v:'v2.3', d:'27/12/2026', itens:['No kit, cada peça tem um botão para ler o código de barras.','No Estoque, "Entradas por data" mostra tudo o que entrou, e dá para desfazer o que entrou errado.']},
+  {v:'v2.1', d:'27/12/2026', itens:['Na busca, o app avisa quando a peça que você procura está dentro de um kit, e oferece desmontar.','Você pode guardar o que vem dentro de um kit sem desmontar.']},
+  {v:'v2.0', d:'27/12/2026', itens:['Desmontar kit: você põe quanto pagou e o preço de revista de cada peça, e o app calcula o custo de cada uma.','O app mostra o lucro vendendo o kit inteiro e vendendo separado.']},
+  {v:'v1.9', d:'27/12/2026', itens:['Toda venda tem o resumo para a cliente, com Mandar no WhatsApp, Copiar e Compartilhar.','Dá para escolher a cliente depois da venda.']}
+];
 
 /* ===== Utilidades ===== */
 const $ = s => document.querySelector(s);
@@ -419,7 +428,7 @@ let escondidoEm = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { escondidoEm = Date.now(); if (liberado) enviar(); } else if (liberado && escondidoEm && Date.now()-escondidoEm > 15*60e3) bloquear(); else if (liberado && CONFIG.gsUrl && Date.now()-ultimoPuxar > 5*60e3) puxar(); });
 
 /* ===== Estrutura ===== */
-const ROTAS = ['inicio','estoque','vender','receber','mais','clientes','entregas','preco','planilhas','ideias'];
+const ROTAS = ['inicio','estoque','vender','receber','mais','clientes','entregas','preco','planilhas','ideias','novidades'];
 let rota = 'inicio';
 let filtroEst = { q:'', marca:'Todas', tipo:'' };
 let per = 'mes';
@@ -437,9 +446,9 @@ addEventListener('hashchange', () => { if (liberado) { const r = location.hash.s
 addEventListener('popstate', () => { if ($('#sheet').classList.contains('open')) fechar(); });
 function render(){
   if (!liberado || !$('#main')) return;
-  const navR = {clientes:'mais',entregas:'mais',preco:'mais',planilhas:'mais',ideias:'mais'}[rota] || rota;
+  const navR = {clientes:'mais',entregas:'mais',preco:'mais',planilhas:'mais',ideias:'mais',novidades:'mais'}[rota] || rota;
   document.querySelectorAll('nav.bar a').forEach(a => { if (a.dataset.r===navR) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
-  const f = { inicio:tInicio, estoque:tEstoque, vender:tVender, receber:tReceber, mais:tMais, clientes:tClientes, entregas:tEntregas, preco:tPreco, planilhas:tPlanilhas, ideias:tIdeias }[rota];
+  const f = { inicio:tInicio, estoque:tEstoque, vender:tVender, receber:tReceber, mais:tMais, clientes:tClientes, entregas:tEntregas, preco:tPreco, planilhas:tPlanilhas, ideias:tIdeias, novidades:tNovidades }[rota];
   f($('#main'));
   scrollTo(0,0);
 }
@@ -465,6 +474,7 @@ function tInicio(m){
    '<div class="row"><span class="t">Lucro</span><span class="v okc">'+brl(luc)+'</span></div>'+
    '<a class="row" href="#receber"><span class="t">A receber <span class="mut small">(tudo em aberto)</span></span><span class="v">'+brl(receber)+'</span></a>'+
    '<div class="row"><span class="t">Total em compras</span><span class="v">'+brl(compras)+'</span></div></div>'+
+   (store('cb_visto')!==CONFIG.versao ? '<a class="card" href="#novidades" style="display:flex;gap:12px;align-items:center;margin-top:16px;text-decoration:none;color:inherit;border:2px solid var(--berry)"><span style="color:var(--berry)">'+ic('flor',30)+'</span><span style="flex:1"><b>O app tem novidades ('+esc(CONFIG.versao)+')</b><br><span class="small mut">Toque para ver o que mudou</span></span><span class="chev">›</span></a>' : '')+
    '<div class="sec"><h2>Para você conferir</h2></div><div class="rows">'+
    [['cal','Produtos a vencer','venc',venc,'até 6 meses'],['low','Estoque acabando','acab',acab,'vendeu há pouco e tem 1 ou nenhum'],['truck','Entregas pendentes','ent',ent,''],['money','Parcelas para cobrar','cob',cobrar.length,atras?atras+' '+plural(atras,'atrasada','atrasadas'):'próximos 7 dias'],['cake','Aniversários da semana','aniv',aniv.length,aniv.length?aniv.map(x=>primeiro(x.c.nome)).join(', '):'']]
    .map(([i,l,k,n,s]) => '<button class="row" data-k="'+k+'"><span class="ic">'+ic(i)+'</span><span class="t">'+l+(s?'<br><span class="mut small">'+esc(s)+'</span>':'')+'</span>'+(n?'<span class="badge'+(k==='cob'&&atras?' bad':'')+'">'+n+'</span>':'<span class="mut small">nada</span>')+'<span class="chev">'+'›'+'</span></button>').join('')+
@@ -1046,6 +1056,7 @@ function tMais(m){
   m.innerHTML = '<div class="wrap"><div class="sec"><h2>Mais</h2></div><div class="tiles">'+
    [['clientes','users','Clientes',S.clientes.length+' '+plural(S.clientes.length,'cliente','clientes')],['entregas','truck','Entregas',ent?ent+' para entregar':'tudo entregue'],['preco','calc','Preços','calcular e comparar'],['planilhas','up','Planilhas e nota','subir, baixar, XML']]
    .map(([r,i,l,s])=>'<a href="#'+r+'"><span class="ic">'+ic(i,32)+'</span><span>'+l+'<br><small>'+esc(s)+'</small></span></a>').join('')+
+   '<a href="#novidades"><span class="ic">'+ic('flor',32)+'</span><span>Novidades<br><small>o que mudou na '+esc(CONFIG.versao)+'</small></span></a>'+
    '<a href="#ideias"><span class="ic">'+ic('idea',32)+'</span><span>Ideias para o app<br><small>'+(S.ideias.length?S.ideias.length+' '+plural(S.ideias.length,'ideia','ideias'):'conte o que melhorar')+'</small></span></a>'+
    '<button id="mL"><span class="ic">'+ic('tag',32)+'</span><span>Lucro padrão<br><small>'+S.config.lucroPadrao+'% para produto novo</small></span></button>'+
    '<button id="mS"><span class="ic">'+ic('lock',32)+'</span><span>Trocar senha<br><small>6 números</small></span></button></div>'+
@@ -1061,6 +1072,11 @@ function tMais(m){
     m.querySelector('#mR').onclick = async () => { if (await confirmar('Recomeçar a prévia?', 'Tudo o que vocês testaram some, e volta o estoque da planilha com os exemplos.', 'Recomeçar', true)) { const pin = S.config.pinHash; inicial(); S.config.pinHash = pin; V = null; mudou(); toast('Prévia recomeçada'); } };
   }
 }
+
+/* ===== Novidades ===== */
+function tNovidades(m){ store('cb_visto', CONFIG.versao);
+  m.innerHTML = '<div class="wrap"><div class="sec"><h2>Novidades</h2><span class="mut small">você está na '+esc(CONFIG.versao)+'</span></div>'+
+   NOVIDADES.map((n,i) => '<div class="card"'+(i===0?' style="border:2px solid var(--berry)"':'')+'><div style="display:flex;justify-content:space-between;gap:10px"><h3>'+esc(n.v)+(i===0?' <span class="tag gold">mais nova</span>':'')+'</h3><span class="mut small">'+esc(n.d)+'</span></div><ul style="margin:8px 0 0;padding-left:20px">'+n.itens.map(t=>'<li style="margin:4px 0">'+esc(t)+'</li>').join('')+'</ul></div>').join('')+'</div>'; }
 
 /* ===== Ideias ===== */
 function tIdeias(m){
