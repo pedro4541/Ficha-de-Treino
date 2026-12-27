@@ -166,10 +166,11 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.5' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.6' };
 const SEED = [];
 /* Novidades: a mais nova primeiro. Escrever para a Cátia, em palavras simples. */
 const NOVIDADES = [
+  {v:'v2.6', d:'27/12/2026', itens:['Nova tela de Dúvidas, em Mais: perguntas comuns com o passo a passo, como fazer uma venda, desmontar um kit ou usar o código de barras.']},
   {v:'v2.5', d:'27/12/2026', itens:['Esta tela de Novidades: sempre que o app mudar, você vê aqui o que tem de novo.']},
   {v:'v2.4', d:'27/12/2026', itens:['Cada produto mostra as unidades Disponíveis, Vendidas e Excluídas, como no app antigo.','Nada some mais: o que sai do estoque vai para Excluídas, e dá para voltar ao estoque.','Quando você diminui a quantidade de um produto, a diferença fica guardada em Excluídas.']},
   {v:'v2.3', d:'27/12/2026', itens:['No kit, cada peça tem um botão para ler o código de barras.','No Estoque, "Entradas por data" mostra tudo o que entrou, e dá para desfazer o que entrou errado.']},
@@ -428,7 +429,7 @@ let escondidoEm = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { escondidoEm = Date.now(); if (liberado) enviar(); } else if (liberado && escondidoEm && Date.now()-escondidoEm > 15*60e3) bloquear(); else if (liberado && CONFIG.gsUrl && Date.now()-ultimoPuxar > 5*60e3) puxar(); });
 
 /* ===== Estrutura ===== */
-const ROTAS = ['inicio','estoque','vender','receber','mais','clientes','entregas','preco','planilhas','ideias','novidades'];
+const ROTAS = ['inicio','estoque','vender','receber','mais','clientes','entregas','preco','planilhas','ideias','novidades','ajuda'];
 let rota = 'inicio';
 let filtroEst = { q:'', marca:'Todas', tipo:'' };
 let per = 'mes';
@@ -446,9 +447,9 @@ addEventListener('hashchange', () => { if (liberado) { const r = location.hash.s
 addEventListener('popstate', () => { if ($('#sheet').classList.contains('open')) fechar(); });
 function render(){
   if (!liberado || !$('#main')) return;
-  const navR = {clientes:'mais',entregas:'mais',preco:'mais',planilhas:'mais',ideias:'mais',novidades:'mais'}[rota] || rota;
+  const navR = {clientes:'mais',entregas:'mais',preco:'mais',planilhas:'mais',ideias:'mais',novidades:'mais',ajuda:'mais'}[rota] || rota;
   document.querySelectorAll('nav.bar a').forEach(a => { if (a.dataset.r===navR) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
-  const f = { inicio:tInicio, estoque:tEstoque, vender:tVender, receber:tReceber, mais:tMais, clientes:tClientes, entregas:tEntregas, preco:tPreco, planilhas:tPlanilhas, ideias:tIdeias, novidades:tNovidades }[rota];
+  const f = { inicio:tInicio, estoque:tEstoque, vender:tVender, receber:tReceber, mais:tMais, clientes:tClientes, entregas:tEntregas, preco:tPreco, planilhas:tPlanilhas, ideias:tIdeias, novidades:tNovidades, ajuda:tAjuda }[rota];
   f($('#main'));
   scrollTo(0,0);
 }
@@ -1056,6 +1057,7 @@ function tMais(m){
   m.innerHTML = '<div class="wrap"><div class="sec"><h2>Mais</h2></div><div class="tiles">'+
    [['clientes','users','Clientes',S.clientes.length+' '+plural(S.clientes.length,'cliente','clientes')],['entregas','truck','Entregas',ent?ent+' para entregar':'tudo entregue'],['preco','calc','Preços','calcular e comparar'],['planilhas','up','Planilhas e nota','subir, baixar, XML']]
    .map(([r,i,l,s])=>'<a href="#'+r+'"><span class="ic">'+ic(i,32)+'</span><span>'+l+'<br><small>'+esc(s)+'</small></span></a>').join('')+
+   '<a href="#ajuda"><span class="ic">'+ic('idea',32)+'</span><span>Dúvidas<br><small>passo a passo do app</small></span></a>'+
    '<a href="#novidades"><span class="ic">'+ic('flor',32)+'</span><span>Novidades<br><small>o que mudou na '+esc(CONFIG.versao)+'</small></span></a>'+
    '<a href="#ideias"><span class="ic">'+ic('idea',32)+'</span><span>Ideias para o app<br><small>'+(S.ideias.length?S.ideias.length+' '+plural(S.ideias.length,'ideia','ideias'):'conte o que melhorar')+'</small></span></a>'+
    '<button id="mL"><span class="ic">'+ic('tag',32)+'</span><span>Lucro padrão<br><small>'+S.config.lucroPadrao+'% para produto novo</small></span></button>'+
@@ -1072,6 +1074,62 @@ function tMais(m){
     m.querySelector('#mR').onclick = async () => { if (await confirmar('Recomeçar a prévia?', 'Tudo o que vocês testaram some, e volta o estoque da planilha com os exemplos.', 'Recomeçar', true)) { const pin = S.config.pinHash; inicial(); S.config.pinHash = pin; V = null; mudou(); toast('Prévia recomeçada'); } };
   }
 }
+
+/* ===== Dúvidas (perguntas frequentes) ===== */
+const DUVIDAS = [
+ ['Vendas', [
+  ['Como faço uma venda?', ['Toque em Vender, o botão redondo no meio, embaixo.','Em "1. O que ela levou?", busque o produto pelo nome ou toque em Ler código e aponte para o código de barras.','Em "2. Para quem?", escolha a cliente. Se não souber agora, pode deixar em branco.','Em "3. Como vai pagar?", escolha Pix, Dinheiro, Cartão ou Fiado.','Em "4. Já entregou?", diga se já entregou ou se ainda vai entregar.','Toque em Registrar venda. O estoque baixa sozinho.']],
+  ['Como ponho vários produtos na mesma venda?', ['Depois de tocar num produto, a busca continua aberta e ele aparece com "✓ na venda".','Toque nos outros produtos, ou busque de novo.','Com a câmera, ela continua aberta e lê um produto atrás do outro. Toque em Pronto quando terminar.']],
+  ['Como dou desconto?', ['Na venda, escreva o valor que você vai cobrar no total.','O app mostra sozinho quanto foi de desconto (ou de acréscimo, se for mais).']],
+  ['Como vendo no fiado ou parcelado?', ['Em "3. Como vai pagar?", toque em Fiado.','Escolha em quantas vezes, se é de 15 em 15 dias ou todo mês, e a data da primeira.','As parcelas aparecem em A receber, na data de cada uma.']],
+  ['Esqueci de mandar o resumo para a cliente. E agora?', ['No Início, toque em "ver a lista", embaixo do valor das vendas.','Abra a venda.','Toque em Mandar no WhatsApp, Copiar ou Compartilhar.']],
+  ['Vendi sem cliente e cadastrei ela depois. Como ligo as duas?', ['No Início, toque em "ver a lista" e abra a venda.','Toque em "Escolher a cliente desta venda".','Busque a cliente ou toque em Nova cliente. O resumo já sai com o nome dela.']],
+  ['Registrei uma venda errada. Como apago?', ['No Início, toque em "ver a lista" e abra a venda.','Desça até o fim e toque em "Apagar esta venda".','Os produtos voltam para o estoque.']]
+ ]],
+ ['Receber e entregar', [
+  ['Como marco que a cliente pagou?', ['Toque em A receber, embaixo.','Ache a parcela e toque em Recebi.']],
+  ['Como cobro uma cliente pelo WhatsApp?', ['Em A receber, ache a parcela.','Toque em Cobrar. O WhatsApp abre com a mensagem pronta, e você pode mudar antes de enviar.','Se a cliente não tem telefone, toque em Copiar cobrança e cole onde quiser.']],
+  ['Como marco que entreguei?', ['Toque em Mais e depois em Entregas.','Toque em Entreguei na venda que você entregou.']]
+ ]],
+ ['Estoque', [
+  ['Chegou um produto novo. Como coloco no estoque?', ['Toque em Estoque.','Toque em Chegou produto e aponte a câmera para o código de barras da caixa.','Na primeira vez, escreva o nome e quanto pagou. Nas próximas, o app reconhece sozinho e só pede a quantidade.','Sem código de barras, toque em Novo produto e preencha.']],
+  ['Chegou mais de um produto que eu já tenho. Como somo?', ['No Estoque, toque no produto.','Toque em Chegou mais, escreva quantas chegaram e quanto pagou em cada.','O app faz o custo médio sozinho.']],
+  ['Ganhei um produto de brinde. Como coloco?', ['Coloque como qualquer produto, mas com custo zero.','Assim o lucro da venda dele aparece certinho.']],
+  ['Como diminuo a quantidade de um produto?', ['No Estoque, toque no produto.','Mude a Quantidade com o botão − e toque em Salvar.','A diferença fica guardada em Unidades → Excluídas, e dá para voltar.']],
+  ['Coloquei um produto errado. Como tiro?', ['No Estoque, toque em Entradas por data, ache o dia e toque em Desfazer.','Ou abra o produto e toque em Excluir do estoque.','Nada some: fica no filtro Excluídos, com as vendas guardadas.']],
+  ['Excluí sem querer. Como volto?', ['No Estoque, toque no filtro Excluídos e abra o produto.','Em Unidades, toque na aba Excluídas.','Toque em Voltar ao estoque.']],
+  ['Como vejo o que já vendi de um produto?', ['No Estoque, toque no produto.','Em Unidades, toque na aba Vendidas. Aparece cada venda, com data, cliente e preço.']]
+ ]],
+ ['Kits', [
+  ['Comprei um kit para vender separado. Como coloco as peças?', ['No Estoque, toque em "Chegou kit para vender separado".','Escreva quanto pagou no kit.','Para cada peça, escreva o nome e o preço da revista, ou toque no código de barras ao lado.','Toque em Guardar no estoque. O app calcula o custo de cada peça.']],
+  ['Tenho um kit no estoque e quero vender uma peça dele. Como desmonto?', ['No Estoque, toque no kit.','Toque em "É um kit? Peças de dentro" e escreva cada peça com o preço da revista.','Toque em "Desmontar e pôr as peças no estoque". Sai 1 kit e entram as peças, cada uma com seu custo.']],
+  ['Como sei se uma peça está dentro de um kit?', ['É só buscar a peça normalmente, no Estoque ou na venda.','Se ela estiver dentro de um kit, o app avisa e oferece desmontar.','Para isso, o kit precisa ter as peças de dentro anotadas (em "É um kit? Peças de dentro").']],
+  ['Quero anotar o que vem no kit, mas sem desmontar ainda.', ['No Estoque, toque no kit e depois em "É um kit? Peças de dentro".','Escreva as peças e toque em "Só guardar o que vem dentro".','O estoque não muda, e a busca já passa a achar as peças.']]
+ ]],
+ ['Código de barras', [
+  ['O app não achou o produto pelo código. O que faço?', ['Na primeira vez, o app pergunta qual produto é.','Escolha o produto na lista. A partir daí, ele reconhece sozinho.']],
+  ['A câmera não abriu.', ['Quando o celular perguntar se o app pode usar a câmera, toque em Permitir.','Se não perguntou, digite os números do código de barras no campo que aparece.']]
+ ]],
+ ['Clientes e preços', [
+  ['Como cadastro uma cliente?', ['Toque em Mais e depois em Clientes.','Toque em Nova cliente e escreva nome, telefone e aniversário.']],
+  ['Quem são as clientes que mais compram?', ['Em Mais → Clientes aparece quem mais comprou nos últimos 12 meses. São boas para ganhar um brinde.']],
+  ['Como calculo o preço de venda?', ['Toque em Mais e depois em Preços.','Escreva quanto pagou e quanto quer ganhar. O app sugere o preço.','Se quiser, escreva o preço da revista para comparar.']]
+ ]],
+ ['Planilhas e celular', [
+  ['Como subo uma planilha de produtos?', ['Toque em Mais e depois em Planilhas e nota.','Toque em Escolher planilha. Ela precisa ter as mesmas colunas do app antigo (toque em Baixar modelo para ver).','Confira a lista e toque em Somar ao estoque.']],
+  ['Como baixo tudo numa planilha?', ['Toque em Mais, depois em Planilhas e nota, e em Baixar tudo em planilha.']],
+  ['Como troco a senha?', ['Toque em Mais e depois em Trocar senha.']],
+  ['Meus dados estão guardados?', ['Sim. Tudo vai para a planilha Cantinho Belli, na sua conta do Google.','Quando aparece "salvo na planilha" no alto, está tudo guardado. Sem internet, o app guarda no celular e manda quando a internet voltar.']],
+  ['Tenho uma ideia para o app.', ['Toque em Mais e depois em Ideias para o app.','Escreva e toque em Guardar ideia. O Pedro recebe na planilha.']]
+ ]]
+];
+function tAjuda(m){
+  m.innerHTML = '<div class="wrap"><div class="sec"><h2>Dúvidas</h2></div><div class="search">'+ic('search',22)+'<input class="in" id="aQ" type="search" placeholder="Procure: kit, fiado, desconto…" autocomplete="off"></div><div id="aL"></div></div>';
+  const lista = () => { const q = norm(m.querySelector('#aQ').value);
+    const grupos = DUVIDAS.map(([g,qs]) => [g, qs.filter(([p,ps]) => !q || norm(p+' '+ps.join(' ')+' '+g).includes(q))]).filter(([,qs])=>qs.length);
+    m.querySelector('#aL').innerHTML = grupos.length ? grupos.map(([g,qs]) => '<h3 style="margin:18px 4px 8px">'+esc(g)+'</h3>'+qs.map(([p,ps]) => '<details class="card" style="padding:14px 16px;margin:8px 0"'+(q?' open':'')+'><summary style="font-weight:700;font-size:18px;cursor:pointer;list-style-position:outside">'+esc(p)+'</summary><ol style="margin:10px 0 2px;padding-left:22px">'+ps.map(t=>'<li style="margin:6px 0;font-size:17px">'+esc(t)+'</li>').join('')+'</ol></details>').join('')).join('')
+      : '<div class="empty"><p>Não achei essa dúvida. Escreva em Mais → Ideias para o app que o Pedro te ajuda.</p></div>'; };
+  m.querySelector('#aQ').oninput = lista; lista(); }
 
 /* ===== Novidades ===== */
 function tNovidades(m){ store('cb_visto', CONFIG.versao);
