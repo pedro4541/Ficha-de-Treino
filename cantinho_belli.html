@@ -166,7 +166,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 <script>
 {
 /* ===== Configuração ===== */
-const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.0' };
+const CONFIG = { previa: false, gsUrl: 'https://script.google.com/macros/s/AKfycbxquTayxNONj4zh5PvdudSrdt8-_FXLB6zSlpyBqV3nPgznN3bC-62bDNIviHJGkE1r/exec', versao: 'v2.1' };
 const SEED = [];
 
 /* ===== Utilidades ===== */
@@ -548,12 +548,12 @@ function tEstoque(m){
   const lista = () => {
     const q = norm(filtroEst.q);
     let ps = S.produtos.filter(p => (filtroEst.marca==='Todas' || (filtroEst.marca==='Outra' ? !['Natura','Avon'].includes(p.marca) : p.marca===filtroEst.marca)) &&
-      (!q || norm(p.nome+' '+p.codigo+' '+p.ean+' '+p.categoria).includes(q)) &&
+      (!q || norm(p.nome+' '+p.codigo+' '+p.ean+' '+p.categoria).includes(q) || (kitTem(p,q)||[]).length) &&
       (filtroEst.tipo==='' || (filtroEst.tipo==='venc' && vencendo(p)) || (filtroEst.tipo==='acab' && acabando(p)) || (filtroEst.tipo==='zero' && p.qtd<=0) || (filtroEst.tipo==='brinde' && p.custo===0 && p.qtd>0)));
     if (filtroEst.tipo==='venc') ps.sort((a,b)=>(mesesAteVencer(a.validade)??99)-(mesesAteVencer(b.validade)??99)); else ps.sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
     if (!S.produtos.length) { m.querySelector('#eL').innerHTML = '<div class="empty">'+ic('box',44)+'<p>O estoque ainda está vazio. Comece subindo a planilha do app antigo.</p><a class="btn" href="#planilhas">'+ic('up',22)+'Subir planilha</a></div>'; return; }
-    m.querySelector('#eL').innerHTML = ps.length ? '<p class="mut small">'+ps.length+' '+plural(ps.length,'produto','produtos')+'</p>'+ps.map(cardProd).join('') : '<div class="empty">'+ic('box',44)+'<p>Nenhum produto encontrado.</p></div>';
-    m.querySelectorAll('#eL .prod').forEach(b => b.onclick = () => folhaProduto(b.dataset.id));
+    m.querySelector('#eL').innerHTML = ps.length ? '<p class="mut small">'+ps.length+' '+plural(ps.length,'produto','produtos')+'</p>'+ps.map(p=>cardProd(p,q)).join('') : '<div class="empty">'+ic('box',44)+'<p>Nenhum produto encontrado.</p></div>';
+    m.querySelectorAll('#eL .prod').forEach(b => b.onclick = () => { const p = S.produtos.find(x=>x.id===b.dataset.id); const d = kitTem(p,q); if (q && d && d.length && !norm(p.nome+' '+p.codigo).includes(q)) folhaKit(p); else folhaProduto(b.dataset.id); });
   };
   const qi = m.querySelector('#eQ'); qi.oninput = () => { filtroEst.q = qi.value; lista(); };
   m.querySelectorAll('#eM .chip').forEach(b => b.onclick = () => { filtroEst.marca = b.dataset.m; m.querySelectorAll('#eM .chip').forEach(x=>x.setAttribute('aria-pressed', x===b)); lista(); });
@@ -564,9 +564,12 @@ function tEstoque(m){
   lista();
 }
 function infoValidade(p){ const mm = mesesAteVencer(p.validade); if (mm===null) return ''; if (mm<0) return '<span class="tag bad">venceu '+esc(p.validade)+'</span>'; if (mm<=6) return '<span class="tag gold">vence '+esc(p.validade)+'</span>'; return 'vence '+esc(p.validade); }
-function cardProd(p){ const l = r2(p.preco-p.custo);
+const pecasKit = p => (S.config.kits||{})[p.id] || null;
+const kitTem = (p,q) => { const k = pecasKit(p); if (!k || p.qtd<=0 || !q) return null; return k.filter(x => norm(x.nome).includes(q)).map(x=>x.nome); };
+function cardProd(p, q){ const l = r2(p.preco-p.custo); const dentro = q && !norm(p.nome+' '+p.codigo).includes(q) ? kitTem(p,q) : null; const k = pecasKit(p);
   return '<button class="prod" data-id="'+esc(p.id)+'"><span class="n">'+esc(p.nome)+'</span><span class="q'+(p.qtd<=0?' badc':'')+'">'+p.qtd+' un.</span>'+
-   '<span class="m">'+marcaTag(p.marca)+(p.codigo?'cód. '+esc(p.codigo)+' · ':'')+infoValidade(p)+'</span><span class="p">'+brl(p.preco)+'<br><span class="small '+(l>0?'okc':'badc')+'">'+(p.custo===0?'ganho · ':'')+'lucro '+brl(l)+'</span></span></button>'; }
+   '<span class="m">'+marcaTag(p.marca)+(k&&p.qtd>0?'<span class="tag gold">kit</span>':'')+(p.codigo?'cód. '+esc(p.codigo)+' · ':'')+infoValidade(p)+'</span><span class="p">'+brl(p.preco)+'<br><span class="small '+(l>0?'okc':'badc')+'">'+(p.custo===0?'ganho · ':'')+'lucro '+brl(l)+'</span></span>'+
+   (dentro&&dentro.length?'<span class="small goldc" style="grid-column:1/-1">Tem '+esc(dentro.join(', ').split(' - ')[0])+' dentro deste kit. Toque para desmontar.</span>':'')+'</button>'; }
 function folhaProduto(id){
   const p = S.produtos.find(x=>x.id===id); if (!p) return;
   const ents = S.entradas.filter(e=>e.pid===id).sort((a,b)=>a.data<b.data?1:-1);
@@ -575,7 +578,8 @@ function folhaProduto(id){
   abrir(p.nome, '<p>'+marcaTag(p.marca)+' <span class="mut">'+esc(p.categoria||'')+'</span></p>'+
    '<div class="tot"><div><span>No estoque</span><b>'+p.qtd+' un.</b></div><div><span>Custo médio</span><b>'+brl(p.custo)+'</b></div><div><span>Você vende por</span><b>'+brl(p.preco)+'</b></div><div><span>Lucro por unidade</span><b class="'+(l>0?'okc':'badc')+'">'+brl(l)+(pct!==null?' <span class="small">('+pct+'%)</span>':'')+'</b></div></div>'+
    (p.custo===0?'<div class="note">Produto ganho (brinde ou meta): todo o valor da venda é lucro.</div>':'')+
-   '<div class="acts"><button class="btn" id="pE">'+ic('plus')+'Chegou mais</button><button class="btn sec2" id="pP">'+ic('calc')+'Calcular preço</button>'+(p.qtd>0?'<button class="btn line" id="pK">'+ic('gift')+'Desmontar kit</button>':'')+'</div>'+
+   '<div class="acts"><button class="btn" id="pE">'+ic('plus')+'Chegou mais</button><button class="btn sec2" id="pP">'+ic('calc')+'Calcular preço</button>'+(p.qtd>0?'<button class="btn line" id="pK">'+ic('gift')+(pecasKit(p)?'Desmontar kit':'É um kit? Peças de dentro')+'</button>':'')+'</div>'+
+   (pecasKit(p)?'<p class="small" style="margin-top:10px"><b>Vem dentro:</b> '+esc(pecasKit(p).map(x=>(x.qtd>1?x.qtd+'x ':'')+x.nome.split(' - ')[0]).join(', '))+'</p>':'')+
    '<h3 style="margin-top:22px">Dados do produto</h3>'+
    '<label class="f" for="fN">Nome</label><input class="in" id="fN" value="'+esc(p.nome)+'">'+
    '<div class="g2"><div><label class="f" for="fM">Marca</label><select class="in" id="fM">'+['Natura','Avon','Outra'].map(x=>'<option'+(p.marca===x?' selected':'')+'>'+x+'</option>').join('')+'</select></div>'+
@@ -644,7 +648,7 @@ function folhaProdutoNovo(pre){
    });
 }
 /* Kit: divide o que foi pago pelos itens, na proporção do preço de revista */
-function folhaKit(kit){
+function folhaKit(kit, depois){
   const salvo = kit ? (S.config.kits||{})[kit.id] : null;
   let itens = (salvo && salvo.length ? salvo : [{nome:'',revista:0,qtd:1},{nome:'',revista:0,qtd:1}]).map(x => ({...x}));
   const nomes = [...new Set(S.produtos.map(p=>p.nome))].sort((a,b)=>a.localeCompare(b,'pt'));
@@ -654,7 +658,8 @@ function folhaKit(kit){
    '<h3 style="margin-top:18px">O que vem dentro</h3><p class="small mut">Para cada peça: o nome, o preço na revista e quantas vêm no kit.</p><div id="kL"></div>'+
    '<button class="btn line sm" id="kAdd">'+ic('plus',20)+'Mais uma peça</button>'+
    '<datalist id="kNomes">'+nomes.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
-   '<div class="note" id="kR" style="margin-top:16px"></div><button class="btn full" id="kOk">'+ic('check')+'Pôr as peças no estoque</button>',
+   '<div class="note" id="kR" style="margin-top:16px"></div><button class="btn full" id="kOk">'+ic('check')+'Desmontar e pôr as peças no estoque</button>'+
+   (kit?'<button class="btn line full" style="margin-top:10px" id="kSo">Só guardar o que vem dentro (não desmontar agora)</button><p class="small mut">Assim, quando ela buscar uma peça, o app avisa que ela está dentro deste kit.</p>':''),
    b => {
      const nK = () => kit && qv(b,'kN') ? Math.max(1, Math.min(kit.qtd, parseInt(qv(b,'kN').value)||1)) : 1;
      const conta = () => { const pago = num(qv(b,'kP').value); const tot = itens.reduce((a,x)=>a+x.revista*x.qtd,0); const f = tot>0 ? pago/tot : 0;
@@ -681,6 +686,8 @@ function folhaKit(kit){
      ligarSteppers(b, res); qv(b,'kP').oninput = res;
      qv(b,'kAdd').onclick = () => { itens.push({nome:'',revista:0,qtd:1}); lista(); };
      lista();
+     if (qv(b,'kSo')) qv(b,'kSo').onclick = () => { const ok = itens.filter(x => x.nome); if (!ok.length) { toast('Escreva pelo menos uma peça'); return; }
+       S.config.kits = {...(S.config.kits||{}), [kit.id]: ok.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd}))}; if (num(qv(b,'kP').value)>0 && !kit.custo) kit.custo = r2(num(qv(b,'kP').value)); fecharCb=null; fechar(); mudou(); toast('Peças do kit guardadas'); };
      qv(b,'kOk').onclick = () => { const {pago, tot} = conta(); const n = nK(); const ok = itens.filter(x => x.nome && x.revista>0);
        if (!(pago>0)) { toast('Ponha quanto pagou no kit'); return; } if (!ok.length || ok.length!==itens.length) { toast('Complete o nome e o preço de revista de cada peça'); return; }
        const antesP = JSON.parse(JSON.stringify(S.produtos)), antesE = S.entradas.length, antesK = JSON.stringify(S.config.kits||{});
@@ -690,7 +697,7 @@ function folhaKit(kit){
          else { p = {id:uid(), codigo:'', ean:'', nome:x.nome, marca: kit?.marca || 'Natura', categoria: kit?.categoria || 'Outros', preco:x.revista, custo:x.custo, revista:x.revista, validade: kit?.validade || '', qtd:q}; S.produtos.push(p); }
          S.entradas.push({id:uid(), data:hoje(), pid:p.id, nome:p.nome, qtd:q, custo:x.custo, brinde:false, origem}); });
        if (kit) { kit.qtd -= n; S.config.kits = {...(S.config.kits||{}), [kit.id]: itens.map(x=>({nome:x.nome, revista:x.revista, qtd:x.qtd}))}; }
-       fecharCb=null; fechar(); mudou();
+       fecharCb=null; fechar(); mudou(); if (depois) depois();
        toast(ok.reduce((a,x)=>a+x.qtd*n,0)+' peças no estoque', () => { S.produtos = antesP; S.entradas.splice(antesE); S.config.kits = JSON.parse(antesK); mudou(); }); };
    });
 }
@@ -815,8 +822,12 @@ function tVender(m){
   const busca = () => { const t = norm(q.value); const box = m.querySelector('#vR'); if (!t) { box.innerHTML=''; return; }
     const ps = S.produtos.filter(p => norm(p.nome+' '+p.codigo+' '+p.ean).includes(t)).sort((a,b)=>(b.qtd>0)-(a.qtd>0) || a.nome.localeCompare(b.nome,'pt')).slice(0,12);
     const naVenda = id => V.itens.find(i=>i.pid===id)?.qtd || 0;
-    box.innerHTML = '<div style="margin-top:10px">'+(ps.length?'<p class="small mut" style="margin:0 0 8px">Toque em cada produto para pôr na venda. Pode pôr vários.</p>':'')+(ps.map(p => '<button class="prod" data-id="'+esc(p.id)+'"'+(p.qtd<=0?' disabled style="opacity:.5"':'')+'><span class="n">'+esc(p.nome)+'</span><span class="q">'+brl(p.preco)+'</span><span class="m">'+marcaTag(p.marca)+(p.qtd>0?'tem '+p.qtd:'sem estoque')+'</span><span class="p '+(naVenda(p.id)?'goldc':'okc')+'">'+(naVenda(p.id)?'✓ '+naVenda(p.id)+' na venda':'+ adicionar')+'</span></button>').join('') || '<p class="mut">Nada encontrado.</p>')+(ps.length?'<button class="btn line sm" id="vFim" style="margin-top:4px">Fechar a busca</button>':'')+'</div>';
-    box.querySelectorAll('.prod').forEach(b => b.onclick = () => { if (add(S.produtos.find(p=>p.id===b.dataset.id))) toast('Na venda: '+b.querySelector('.n').textContent.slice(0,40)); busca(); });
+    const kits = S.produtos.filter(p => !ps.includes(p) && (kitTem(p,t)||[]).length);
+    box.innerHTML = '<div style="margin-top:10px">'+(ps.length?'<p class="small mut" style="margin:0 0 8px">Toque em cada produto para pôr na venda. Pode pôr vários.</p>':'')+(ps.map(p => '<button class="prod" data-id="'+esc(p.id)+'"'+(p.qtd<=0?' disabled style="opacity:.5"':'')+'><span class="n">'+esc(p.nome)+'</span><span class="q">'+brl(p.preco)+'</span><span class="m">'+marcaTag(p.marca)+(p.qtd>0?'tem '+p.qtd:'sem estoque')+'</span><span class="p '+(naVenda(p.id)?'goldc':'okc')+'">'+(naVenda(p.id)?'✓ '+naVenda(p.id)+' na venda':'+ adicionar')+'</span></button>').join('') || (kits.length?'':'<p class="mut">Nada encontrado.</p>'))+kits.map(p => '<button class="prod" data-kit="'+esc(p.id)+'"><span class="n">'+esc(kitTem(p,t).join(', '))+'</span><span class="q goldc">no kit</span><span class="m">Está dentro do kit '+esc(p.nome)+' (tem '+p.qtd+')</span><span class="p small goldc">desmontar</span></button>').join('')+
+     (ps.length||kits.length?'<button class="btn line sm" id="vFim" style="margin-top:4px">Fechar a busca</button>':'')+'</div>';
+    box.querySelectorAll('[data-kit]').forEach(b => b.onclick = () => { const kit = S.produtos.find(p=>p.id===b.dataset.kit); const alvo = kitTem(kit,t);
+      confirmar('Desmontar o kit?', alvo.join(', ')+' está dentro do kit "'+kit.nome+'". Para vender separado, desmonte o kit, e as peças entram no estoque.', 'Desmontar kit').then(ok => { if (ok) folhaKit(kit, () => { const p = S.produtos.find(x=>x.nome===alvo[0] && x.qtd>0); if (p && add(p)) toast('Na venda: '+p.nome); busca(); }); }); });
+    box.querySelectorAll('.prod[data-id]').forEach(b => b.onclick = () => { if (add(S.produtos.find(p=>p.id===b.dataset.id))) toast('Na venda: '+b.querySelector('.n').textContent.slice(0,40)); busca(); });
     const vf = box.querySelector('#vFim'); if (vf) vf.onclick = () => { q.value=''; busca(); }; };
   const add = p => { if (!p) return; const it = V.itens.find(i=>i.pid===p.id); const ja = it ? it.qtd : 0; if (ja+1 > p.qtd) { toast('Só tem '+p.qtd+' no estoque'); return; } if (it) it.qtd++; else V.itens.push({pid:p.id,nome:p.nome,qtd:1,preco:p.preco,custo:p.custo}); V.final = null; carrinho(); return true; };
   const carrinho = () => { const box = m.querySelector('#vC');
